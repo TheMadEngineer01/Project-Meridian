@@ -1,0 +1,459 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityConsole.Reforged.Deadfire;
+
+namespace UnityConsole.Reforged.UI
+{
+    public sealed partial class OverlayWindow
+    {
+        private enum CharacterControl
+        {
+            Edit, PreviousMember, NextMember, PreviousField, NextField, Value, Preview, Restore, Confirm, Cancel,
+            PreviousChoice, NextChoice, Undo
+        }
+
+        private static readonly HelpTopic[] CharacterTopics =
+        {
+            new HelpTopic("character.edit", "Edit Character", "Review character, companion and party controls or edit points on a native creation page."),
+            new HelpTopic("character.previous", "Previous character", "Select the previous active party member."),
+            new HelpTopic("character.next", "Next character", "Select the next active party member."),
+            new HelpTopic("character.previous-field", "Previous field", "Select the previous editable character field."),
+            new HelpTopic("character.next-field", "Next field", "Select the next editable character field."),
+            new HelpTopic("character.value", "New value", "Type a new value or use Left and Right to adjust a number."),
+            new HelpTopic("character.preview", "Preview Edit", "Review the exact character and proposed change before creating a checkpoint and applying the edit."),
+            new HelpTopic("character.restore", "Restore checkpoint", "Reload the pre-edit save. Any progress made after that checkpoint will be discarded."),
+            new HelpTopic("character.confirm", "Confirm", "Apply the previewed edit or restore the selected checkpoint."),
+            new HelpTopic("character.cancel", "Cancel", "Return to the character editor without changing the game."),
+            new HelpTopic("character.previous-choice", "Previous choice", "Select the previous available value for this field."),
+            new HelpTopic("character.next-choice", "Next choice", "Select the next available value for this field."),
+            new HelpTopic("character.undo", "Undo last edit", "Restore the previous live value if Deadfire still has the applied value.")
+        };
+
+        private const string CharacterValueField = "reforged-character-value";
+        private CharacterControl? characterFocused, characterHovered;
+        private bool editingCharacter, focusingCharacterValue, characterRestorePreview;
+        private int characterMemberIndex, characterFieldIndex;
+        private Guid characterId;
+        private string characterValue = string.Empty, characterOriginal, characterStatus;
+        private IReadOnlyList<DeadfireCharacter.Field> characterFields = Array.Empty<DeadfireCharacter.Field>();
+        private IReadOnlyList<DeadfireCharacter.Choice> characterChoices = Array.Empty<DeadfireCharacter.Choice>();
+        private DeadfireCharacter.Preview characterPreview;
+        private DeadfireCharacter.Preview characterUndo;
+        private DeadfireTravelCheckpoint characterCheckpoint;
+        private readonly DeadfirePartyAutoHeal characterAutoHeal = new DeadfirePartyAutoHeal();
+        private bool characterCreationMode;
+        private IReadOnlyList<DeadfireCharacterCreation.PointField> creationFields = Array.Empty<DeadfireCharacterCreation.PointField>();
+        private DeadfireCharacterCreation.Draft creationPreview, creationUndo;
+
+        private HelpTopic CharacterHelp
+        {
+            get
+            {
+                CharacterControl? control = pointerHelp && characterHovered.HasValue ? characterHovered : characterFocused;
+                if (control == CharacterControl.Value && SelectedCharacterField != null)
+                    return new HelpTopic("character.value", SelectedCharacterField.Name, SelectedCharacterField.Help);
+                return control.HasValue ? CharacterTopics[(int)control.Value] : null;
+            }
+        }
+
+        private bool CharacterReady => snapshot?.State == DeadfirePartyState.Ready && snapshot.Members.Count > 0;
+        private bool CharacterEditorAvailable => CharacterReady || DeadfireCharacterCreation.Available;
+        private bool CharacterPreviewOpen => characterPreview != null || characterRestorePreview || creationPreview != null;
+        private bool CharacterBusy => DeadfireCharacter.IsBusy || DeadfireTravel.IsBusy;
+        private DeadfireCharacter.Field SelectedCharacterField => characterFieldIndex < characterFields.Count
+            ? characterFields[characterFieldIndex] : null;
+        private DeadfireCharacterCreation.PointField SelectedCreationField => characterFieldIndex < creationFields.Count
+            ? creationFields[characterFieldIndex] : null;
+
+        private void LateUpdate()
+        {
+            characterAutoHeal.Tick();
+            DeadfireCharacter.ReleaseRangerGuardIfContextLost();
+        }
+
+        private void StopCharacterBackgroundActions()
+        {
+            characterAutoHeal.Stop();
+            DeadfireCharacter.StopRangerAllocation();
+        }
+
+        private void ExitCharacterControls()
+        {
+            editingCharacter = false;
+            focusingCharacterValue = false;
+            characterFocused = null;
+            characterHovered = null;
+            characterPreview = null;
+            characterRestorePreview = false;
+            creationPreview = null;
+            characterCreationMode = false;
+        }
+
+        private bool NavigateCharacter(OverlayNavigation direction)
+        {
+            if (!characterFocused.HasValue)
+            {
+                if (!CharacterEditorAvailable || direction != OverlayNavigation.Right)
+                    return false;
+                characterFocused = editingCharacter ? CharacterControl.PreviousMember : CharacterControl.Edit;
+                return true;
+            }
+            if (focusingCharacterValue)
+            {
+                if (direction == OverlayNavigation.Accept || direction == OverlayNavigation.Back)
+                    focusingCharacterValue = false;
+                return true;
+            }
+            switch (direction)
+            {
+                case OverlayNavigation.Back:
+                    if (CharacterPreviewOpen)
+                        ActivateCharacter(CharacterControl.Cancel);
+                    else if (editingCharacter)
+                        ExitCharacterControls();
+                    else
+                        characterFocused = null;
+                    return true;
+                case OverlayNavigation.Left:
+                case OverlayNavigation.Right:
+                    if (characterFocused != CharacterControl.Value || CharacterPreviewOpen || CharacterBusy)
+                    {
+                        if (direction == OverlayNavigation.Left && !CharacterPreviewOpen)
+                            characterFocused = null;
+                        else if (direction == OverlayNavigation.Right)
+                            CycleCharacterControl(1);
+                        return true;
+                    }
+                    int step = direction == OverlayNavigation.Right ? 1 : -1;
+                    if (characterChoices.Count > 0)
+                        MoveCharacterChoice(step);
+                    else if (characterCreationMode && DeadfireCharacterCreation.Current(SelectedCreationField) &&
+                        int.TryParse(characterValue, out int creationValue))
+                        characterValue = Mathf.Clamp(creationValue + step, SelectedCreationField.Minimum, SelectedCreationField.Maximum).ToString();
+                    else if (SelectedCharacterField != null && !SelectedCharacterField.IsName &&
+                        SelectedCharacterField.ReadExtra == null && int.TryParse(characterValue, out int number))
+                        characterValue = Mathf.Clamp(number + step,
+                            SelectedCharacterField.Attribute.HasValue ? 1 : 0, SelectedCharacterField.Attribute.HasValue ? 35 : 40).ToString();
+                    return true;
+                case OverlayNavigation.Up:
+                case OverlayNavigation.Down:
+                    CycleCharacterControl(direction == OverlayNavigation.Up ? -1 : 1);
+                    return true;
+                case OverlayNavigation.Accept:
+                    ActivateCharacter(characterFocused.Value);
+                    return true;
+                default:
+                    return CharacterPreviewOpen || CharacterBusy;
+            }
+        }
+
+        private void CycleCharacterControl(int step)
+        {
+            int index = (int)characterFocused.Value;
+            for (int offset = 1; offset <= CharacterTopics.Length; offset++)
+            {
+                var control = (CharacterControl)((index + step * offset + CharacterTopics.Length) % CharacterTopics.Length);
+                if (!CharacterControlEnabled(control))
+                    continue;
+                characterFocused = control;
+                return;
+            }
+        }
+
+        private bool CharacterControlEnabled(CharacterControl control)
+        {
+            if (CharacterBusy)
+                return false;
+            if (CharacterPreviewOpen)
+                return control == CharacterControl.Confirm || control == CharacterControl.Cancel;
+            if (control == CharacterControl.Edit)
+                return !editingCharacter && CharacterEditorAvailable;
+            if (!editingCharacter)
+                return false;
+            switch (control)
+            {
+                case CharacterControl.PreviousMember:
+                case CharacterControl.NextMember: return !characterCreationMode && CharacterReady && snapshot.Members.Count > 1;
+                case CharacterControl.PreviousField:
+                case CharacterControl.NextField: return (characterCreationMode ? creationFields.Count : characterFields.Count) > 1;
+                case CharacterControl.Value: return characterOriginal != null;
+                case CharacterControl.Preview: return characterOriginal != null &&
+                    (SelectedCharacterField?.Choices == null || characterChoices.Count > 0 || characterCreationMode);
+                case CharacterControl.PreviousChoice:
+                case CharacterControl.NextChoice: return !characterCreationMode && characterChoices.Count > 1;
+                case CharacterControl.Restore: return !characterCreationMode && characterCheckpoint != null;
+                case CharacterControl.Undo: return characterCreationMode
+                    ? creationUndo != null && DeadfireCharacterCreation.Current(creationUndo.Field)
+                    : characterUndo != null;
+                default: return false;
+            }
+        }
+
+        private void ActivateCharacter(CharacterControl control)
+        {
+            if (!CharacterControlEnabled(control))
+                return;
+            characterFocused = control;
+            focusingCharacterValue = control == CharacterControl.Value;
+            switch (control)
+            {
+                case CharacterControl.Edit:
+                    editingCharacter = true;
+                    characterFieldIndex = 0;
+                    characterCreationMode = DeadfireCharacterCreation.Available;
+                    characterFocused = CharacterControl.NextField;
+                    if (characterCreationMode)
+                    {
+                        characterFields = Array.Empty<DeadfireCharacter.Field>();
+                        creationFields = DeadfireCharacterCreation.ReadFields();
+                        ResetCharacterField();
+                    }
+                    else
+                    {
+                        characterFields = DeadfireCharacter.ReadFields(characterAutoHeal);
+                        SelectCharacter(0);
+                    }
+                    break;
+                case CharacterControl.PreviousMember:
+                case CharacterControl.NextMember:
+                    int count = snapshot.Members.Count;
+                    SelectCharacter((characterMemberIndex + (control == CharacterControl.NextMember ? 1 : count - 1)) % count);
+                    break;
+                case CharacterControl.PreviousField:
+                case CharacterControl.NextField:
+                    int fields = characterCreationMode ? creationFields.Count : characterFields.Count;
+                    characterFieldIndex = (characterFieldIndex + (control == CharacterControl.NextField ? 1 : fields - 1)) % fields;
+                    ResetCharacterField();
+                    break;
+                case CharacterControl.Preview:
+                    if (characterCreationMode)
+                    {
+                        if (!int.TryParse(characterValue, out int value))
+                            characterStatus = "Enter a whole number.";
+                        else if (DeadfireCharacterCreation.TryPreview(SelectedCreationField, value, out creationPreview, out characterStatus))
+                            characterFocused = CharacterControl.Confirm;
+                    }
+                    else if (DeadfireCharacter.TryPreview(characterId, SelectedCharacterField, characterValue,
+                        out characterPreview, out characterStatus))
+                        characterFocused = CharacterControl.Confirm;
+                    break;
+                case CharacterControl.PreviousChoice:
+                case CharacterControl.NextChoice:
+                    MoveCharacterChoice(control == CharacterControl.NextChoice ? 1 : -1);
+                    break;
+                case CharacterControl.Undo:
+                    bool restored = characterCreationMode
+                        ? DeadfireCharacterCreation.TryChange(creationUndo, true, out characterStatus)
+                        : DeadfireCharacter.TryUndoDirect(characterUndo, out characterStatus);
+                    if (restored)
+                    {
+                        if (characterCreationMode) creationUndo = null;
+                        else characterUndo = null;
+                        ResetCharacterField();
+                        characterStatus = "Restored the previous value.";
+                        characterFocused = CharacterControl.Preview;
+                    }
+                    break;
+                case CharacterControl.Restore:
+                    characterRestorePreview = true;
+                    characterFocused = CharacterControl.Confirm;
+                    break;
+                case CharacterControl.Confirm:
+                    ConfirmCharacterAction();
+                    break;
+                case CharacterControl.Cancel:
+                    characterPreview = null;
+                    creationPreview = null;
+                    characterRestorePreview = false;
+                    characterFocused = CharacterControl.Preview;
+                    break;
+            }
+        }
+
+        private void SelectCharacter(int index)
+        {
+            characterMemberIndex = index;
+            characterId = CharacterReady ? snapshot.Members[index].CharacterId ?? Guid.Empty : Guid.Empty;
+            ResetCharacterField();
+        }
+
+        private void ResetCharacterField()
+        {
+            characterChoices = Array.Empty<DeadfireCharacter.Choice>();
+            if (characterCreationMode)
+            {
+                var field = SelectedCreationField;
+                characterOriginal = DeadfireCharacterCreation.Current(field) ? field.Current.ToString() : null;
+                characterStatus = characterOriginal == null ? "Open the native attributes, abilities or proficiency page." : null;
+            }
+            else if (DeadfireCharacter.TryRead(characterId, SelectedCharacterField, out characterOriginal, out characterStatus))
+            {
+                characterChoices = DeadfireCharacter.ReadChoices(characterId, SelectedCharacterField);
+                if (SelectedCharacterField?.Choices != null && characterChoices.Count == 0)
+                    characterStatus = "No change is available for this field.";
+            }
+            characterValue = characterChoices.Count > 0 ? characterChoices[0].Name : characterOriginal ?? string.Empty;
+        }
+
+        private void MoveCharacterChoice(int step)
+        {
+            int count = characterChoices.Count;
+            if (count == 0)
+                return;
+            int before = -1;
+            for (int index = 0; index < count; index++)
+                if (string.Equals(characterChoices[index].Name, characterValue, StringComparison.CurrentCultureIgnoreCase))
+                    before = index;
+            int next = before < 0 ? (step > 0 ? 0 : count - 1) : (before + step + count) % count;
+            characterValue = characterChoices[next].Name;
+        }
+
+        private void ConfirmCharacterAction()
+        {
+            if (creationPreview != null)
+            {
+                var draft = creationPreview;
+                creationPreview = null;
+                if (DeadfireCharacterCreation.TryChange(draft, false, out characterStatus))
+                {
+                    creationUndo = draft;
+                    ResetCharacterField();
+                    characterStatus = "Updated the native draft. Continue creation in Deadfire.";
+                    characterFocused = CharacterControl.Undo;
+                }
+                else
+                    characterFocused = CharacterControl.Preview;
+                return;
+            }
+            if (characterRestorePreview)
+            {
+                characterRestorePreview = false;
+                characterFocused = CharacterControl.NextField;
+                StartCoroutine(DeadfireTravel.Restore(characterCheckpoint, error =>
+                {
+                    if (error == null)
+                        characterCheckpoint = null;
+                    ResetCharacterField();
+                    characterStatus = error ?? "Restored the character checkpoint.";
+                }));
+                return;
+            }
+            DeadfireCharacter.Preview preview = characterPreview;
+            characterPreview = null;
+            characterFocused = CharacterControl.Preview;
+            if (preview?.CanUndoDirect == true)
+            {
+                if (DeadfireCharacter.TryApplyDirect(preview, out characterStatus))
+                {
+                    characterUndo = preview;
+                    ResetCharacterField();
+                    characterStatus = "Updated the live value.";
+                    characterFocused = CharacterControl.Undo;
+                }
+                return;
+            }
+            StartCoroutine(DeadfireCharacter.Apply(preview, (checkpoint, error) =>
+            {
+                if (checkpoint != null)
+                    characterCheckpoint = checkpoint;
+                ResetCharacterField();
+                characterStatus = error ?? "Character updated. The pre-edit checkpoint is available to restore.";
+                if (error == null && (DeadfireCharacterCreation.Available || Game.UI.UIPartyManager.Instance?.IsVisible == true ||
+                    Game.UI.UICharacterCustomizeManager.Instance?.IsVisible == true))
+                    Close();
+                if (DeadfireCharacter.HasRangerAllocation(checkpoint))
+                    StartCoroutine(DeadfireCharacter.WatchRangerAllocation(checkpoint, (remaining, status) =>
+                    {
+                        characterCheckpoint = remaining;
+                        ResetCharacterField();
+                        characterStatus = status;
+                    }));
+            }));
+        }
+
+        private void DrawCharacterEditor(Rect area)
+        {
+            characterHovered = null;
+            float x = area.x + 14f, y = area.y + 12f, width = area.width - 28f;
+            if (CharacterPreviewOpen)
+            {
+                GUI.Label(new Rect(x, y, width, 28f), characterRestorePreview ? "Restore checkpoint" : "Review character edit", headingStyle);
+                string detail = characterRestorePreview
+                    ? $"{characterCheckpoint.Label}\nReturn to {characterCheckpoint.MapName}. Restoring discards later progress."
+                    : creationPreview != null
+                        ? $"{creationPreview.Field.Name}\n{creationPreview.Before} → {creationPreview.After}\nDeadfire keeps the native draft open."
+                        : $"{characterPreview.CharacterName} · {characterPreview.Field.Name}\n{characterPreview.Before} → {characterPreview.After}\n" +
+                            (characterPreview.Choice?.RequiresRangerCheckpoint == true
+                                ? "Canceling native retraining restores the checkpoint. Saving resumes after completion or restoration."
+                                : characterPreview.CanUndoDirect ? "Undo restores the previous live value." : "A separate save will preserve the previous state.");
+                GUI.Label(new Rect(x, y + 36f, width, 72f), detail, helpStyle);
+                DrawCharacterButton(new Rect(x, y + 118f, 90f, 28f), CharacterControl.Confirm, characterRestorePreview ? "Restore" : "Apply");
+                DrawCharacterButton(new Rect(x + 98f, y + 118f, 90f, 28f), CharacterControl.Cancel, "Cancel");
+                return;
+            }
+
+            string name = characterCreationMode ? "Character creation points" : "Character unavailable";
+            if (CharacterReady && snapshot.Members.Count > characterMemberIndex && snapshot.Members[characterMemberIndex].CharacterId == characterId)
+                name = snapshot.Members[characterMemberIndex].Name;
+            if (!characterCreationMode)
+            {
+                DrawCharacterButton(new Rect(x, y, 28f, 28f), CharacterControl.PreviousMember, "‹");
+                DrawCharacterButton(new Rect(x + 34f, y, 28f, 28f), CharacterControl.NextMember, "›");
+            }
+            float headingOffset = characterCreationMode ? 0f : 70f;
+            GUI.Label(new Rect(x + headingOffset, y, width - headingOffset, 28f), name, headingStyle);
+            DrawCharacterButton(new Rect(x, y + 41f, 28f, 28f), CharacterControl.PreviousField, "‹");
+            DrawCharacterButton(new Rect(x + 34f, y + 41f, 28f, 28f), CharacterControl.NextField, "›");
+            string fieldName = characterCreationMode ? SelectedCreationField?.Name : SelectedCharacterField?.Name;
+            GUI.Label(new Rect(x + 70f, y + 41f, width - 70f, 28f), fieldName ?? string.Empty, bodyStyle);
+            if (characterOriginal != null)
+            {
+                GUI.Label(new Rect(x, y + 79f, width, 24f), "Current value   " + characterOriginal, mutedStyle);
+                float valueOffset = characterChoices.Count > 1 ? 70f : 0f;
+                if (valueOffset > 0f)
+                {
+                    DrawCharacterButton(new Rect(x, y + 112f, 28f, 26f), CharacterControl.PreviousChoice, "‹");
+                    DrawCharacterButton(new Rect(x + 34f, y + 112f, 28f, 26f), CharacterControl.NextChoice, "›");
+                }
+                var valueArea = new Rect(x + valueOffset, y + 112f, Mathf.Min(width - valueOffset, 420f), 26f);
+                if (valueArea.Contains(Event.current.mousePosition))
+                    characterHovered = CharacterControl.Value;
+                if (Event.current.type == EventType.MouseDown && valueArea.Contains(Event.current.mousePosition))
+                    ActivateCharacter(CharacterControl.Value);
+                GUI.SetNextControlName(CharacterValueField);
+                characterValue = GUI.TextField(valueArea, characterValue, 96);
+                if (focusingCharacterValue && GUI.GetNameOfFocusedControl() != CharacterValueField)
+                    GUI.FocusControl(CharacterValueField);
+                if (!focusingCharacterValue && GUI.GetNameOfFocusedControl() == CharacterValueField)
+                    GUIUtility.keyboardControl = 0;
+                DrawCharacterButton(new Rect(x, y + 149f, 131f, 28f), CharacterControl.Preview, "Preview Edit");
+            }
+            if (characterCheckpoint != null)
+                DrawCharacterButton(new Rect(x, y + 187f, 168f, 28f), CharacterControl.Restore, "Restore checkpoint");
+            if ((characterCreationMode ? creationUndo != null : characterUndo != null))
+                DrawCharacterButton(new Rect(x + 176f, y + 187f, 120f, 28f), CharacterControl.Undo, "Undo live edit");
+            GUI.Label(new Rect(x, y + 227f, width, 55f), CharacterBusy ? "Deadfire is working…" :
+                DeadfireCharacter.RangerAllocationStatus ?? characterStatus, helpStyle);
+        }
+
+        private void DrawCharacterButton(Rect area, CharacterControl control, string label)
+        {
+            bool over = area.Contains(Event.current.mousePosition);
+            if (over)
+                characterHovered = control;
+            bool active = CharacterControlEnabled(control);
+            Fill(area, active && (over || !pointerHelp && characterFocused == control) ? Selection : Panel);
+            bool previous = GUI.enabled;
+            bool clicked;
+            try
+            {
+                GUI.enabled = previous && active;
+                clicked = GUI.Button(area, new GUIContent(label, CharacterTopics[(int)control].Description), buttonStyle);
+            }
+            finally { GUI.enabled = previous; }
+            if (clicked)
+                ActivateCharacter(control);
+        }
+    }
+}

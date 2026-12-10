@@ -1,0 +1,9 @@
+{
+  "Id": "UnityConsole.Reforged",
+  "DisplayName": "Unity Console: Reforged",
+  "Author": "Unity Console: Reforged contributors",
+  "Version": "0.1.0",
+  "ManagerVersion": "0.33.4",
+  "AssemblyName": "UnityConsole.Reforged.UMM.dll",
+  "EntryMethod": "UnityConsole.Reforged.Host.ReforgedUmmHost.Load"
+}

@@ -1,0 +1,186 @@
+<Project DefaultTargets="Build">
+  <PropertyGroup>
+    <Loader Condition="'$(Loader)' == ''">All</Loader>
+    <OutputDirectory Condition="'$(OutputDirectory)' == ''">$(MSBuildProjectDirectory)\Build</OutputDirectory>
+    <_OutputRoot>$([MSBuild]::NormalizePath('$(OutputDirectory)'))</_OutputRoot>
+    <_Compiler>$(MSBuildBinPath)\Roslyn\bincore\csc.dll</_Compiler>
+    <_SourceRoot>$(MSBuildProjectDirectory)\Source\Reforged</_SourceRoot>
+    <_Info>$(MSBuildProjectDirectory)\Reforged.UMM.Info.json</_Info>
+  </PropertyGroup>
+
+  <Target Name="Build">
+    <Error Condition="'$(Loader)' != 'All' and '$(Loader)' != 'BepInEx' and '$(Loader)' != 'UmmDirect' and '$(Loader)' != 'UmmCoexistence' and '$(Loader)' != 'UmmBridge'"
+           Text="Loader must be All, BepInEx, UmmDirect, UmmCoexistence, or UmmBridge." />
+    <ItemGroup>
+      <_LoaderProject Include="$(MSBuildProjectFullPath)" Condition="'$(Loader)' == 'All'">
+        <AdditionalProperties>Loader=BepInEx</AdditionalProperties>
+      </_LoaderProject>
+      <_LoaderProject Include="$(MSBuildProjectFullPath)" Condition="'$(Loader)' == 'All'">
+        <AdditionalProperties>Loader=UmmDirect</AdditionalProperties>
+      </_LoaderProject>
+      <_LoaderProject Include="$(MSBuildProjectFullPath)" Condition="'$(Loader)' == 'All'">
+        <AdditionalProperties>Loader=UmmCoexistence</AdditionalProperties>
+      </_LoaderProject>
+      <_LoaderProject Include="$(MSBuildProjectFullPath)" Condition="'$(Loader)' == 'All'">
+        <AdditionalProperties>Loader=UmmBridge</AdditionalProperties>
+      </_LoaderProject>
+      <_LoaderProject Include="$(MSBuildProjectFullPath)" Condition="'$(Loader)' != 'All'"/>
+    </ItemGroup>
+    <MSBuild Projects="@(_LoaderProject)" Targets="BuildLoader" BuildInParallel="false"/>
+  </Target>
+
+  <Target Name="ResolveReferences">
+    <Error Condition="'$(ManagedDirectory)' == '' or !Exists('$(ManagedDirectory)\Assembly-CSharp.dll')"
+           Text="Set ManagedDirectory to the installed Deadfire managed-assembly directory."/>
+    <Error Condition="!Exists('$(_Compiler)')" Text="Run this project with the .NET SDK's dotnet msbuild."/>
+    <PropertyGroup>
+      <_Managed>$([MSBuild]::NormalizePath('$(ManagedDirectory)'))</_Managed>
+      <_BepInEx Condition="'$(BepInExCore)' != ''">$([MSBuild]::NormalizePath('$(BepInExCore)'))</_BepInEx>
+      <_Umm Condition="'$(UnityModManagerDirectory)' != ''">$([MSBuild]::NormalizePath('$(UnityModManagerDirectory)'))</_Umm>
+    </PropertyGroup>
+    <GetFileHash Files="$(_Managed)\Assembly-CSharp.dll" Algorithm="SHA256">
+      <Output TaskParameter="Hash" PropertyName="_GameSHA256"/>
+    </GetFileHash>
+    <PropertyGroup>
+      <_Storefront Condition="'$(_GameSHA256)' == 'DCF8762850826534EA4043E1964DA18AC3DCDFB9B20AD5B0D174C816D8938519'">GOG</_Storefront>
+      <_Storefront Condition="'$(_GameSHA256)' == 'F2EFCF5FB9651FE61EBA85AAC6304883BE064C35BD76BF473CB935745D470A98'">Steam</_Storefront>
+    </PropertyGroup>
+    <Error Condition="'$(_Storefront)' == ''" Text="The ManagedDirectory contains an unsupported Deadfire build."/>
+    <Error Condition="('$(Loader)' == 'BepInEx' or '$(Loader)' == 'UmmCoexistence' or '$(Loader)' == 'UmmBridge') and '$(_BepInEx)' == ''"
+           Text="Set BepInExCore to the BepInEx core reference directory for this build."/>
+    <Error Condition="('$(Loader)' == 'UmmCoexistence' or '$(Loader)' == 'UmmDirect') and '$(_Umm)' == ''"
+           Text="Set UnityModManagerDirectory to the UMM manager reference directory for this build."/>
+    <ItemGroup>
+      <_PinnedLoader Include="$(_BepInEx)\BepInEx.dll" Condition="'$(Loader)' == 'BepInEx' or '$(Loader)' == 'UmmBridge'">
+        <ExpectedSHA256>780F175821781C14FDC349BF214603B7BAB594AC556AECB1F6679B80248133F0</ExpectedSHA256>
+      </_PinnedLoader>
+      <_PinnedLoader Include="$(_Umm)\UnityModManager.dll" Condition="'$(Loader)' == 'UmmDirect' or '$(Loader)' == 'UmmCoexistence'">
+        <ExpectedSHA256>C5ED5617457F597D7BEFB272F9FE311D7128C647FD427A114C197BEA13475239</ExpectedSHA256>
+      </_PinnedLoader>
+      <_PinnedLoader Include="$(_Umm)\0Harmony.dll" Condition="'$(Loader)' == 'UmmDirect'">
+        <ExpectedSHA256>9611251F080E4855CD9D5FA54B5E56034DF25B70B374C49BA09550B08A1BF875</ExpectedSHA256>
+      </_PinnedLoader>
+      <_PinnedLoader Include="$(_BepInEx)\0Harmony.dll" Condition="'$(Loader)' == 'BepInEx' or '$(Loader)' == 'UmmCoexistence'">
+        <ExpectedSHA256>1A21CC03424FC82C3DD1346905D16494536B9595AE4162228D99FB7C285C1031</ExpectedSHA256>
+      </_PinnedLoader>
+    </ItemGroup>
+    <GetFileHash Files="@(_PinnedLoader)" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="_CheckedLoader"/>
+    </GetFileHash>
+    <Error Condition="'%(_CheckedLoader.FileHash)' != '%(_CheckedLoader.ExpectedSHA256)'"
+           Text="Unexpected loader reference %(_CheckedLoader.Filename)%(_CheckedLoader.Extension)."/>
+    <ItemGroup>
+      <_Reference Include="$(_Managed)\mscorlib.dll"/>
+      <_Reference Include="$(_Managed)\System.dll"/>
+      <_Reference Include="$(_Managed)\System.Core.dll"/>
+      <_Reference Include="$(_Managed)\System.Xml.dll"/>
+      <_Reference Include="$(_Managed)\Assembly-CSharp.dll"/>
+      <_Reference Include="$(_Managed)\OEIFormats.dll"/>
+      <_Reference Include="$(_Managed)\UnityEngine.dll"/>
+      <_Reference Include="$(_Managed)\UnityEngine.CoreModule.dll"/>
+      <_Reference Include="$(_Managed)\UnityEngine.InputLegacyModule.dll"/>
+      <_Reference Include="$(_Managed)\UnityEngine.IMGUIModule.dll"/>
+      <_Reference Include="$(_Managed)\UnityEngine.TextRenderingModule.dll"/>
+      <_Reference Include="$(_Managed)\UnityEngine.UIModule.dll"/>
+      <_Reference Include="$(_Managed)\UnityEngine.UI.dll"/>
+      <_Reference Include="$(_Managed)\UnityEngine.AIModule.dll"/>
+      <_Reference Include="$(_Managed)\Newtonsoft.Json.dll"/>
+      <_Reference Include="@(_PinnedLoader)"/>
+    </ItemGroup>
+  </Target>
+
+  <Target Name="BuildLoader" DependsOnTargets="ResolveReferences">
+    <Error Condition="'$(Loader)' != 'BepInEx' and '$(Loader)' != 'UmmDirect' and '$(Loader)' != 'UmmCoexistence' and '$(Loader)' != 'UmmBridge'"
+           Text="BuildLoader requires an explicit supported Loader value."/>
+    <PropertyGroup>
+      <_Assembly Condition="'$(Loader)' == 'BepInEx'">UnityConsole.Reforged.dll</_Assembly>
+      <_Assembly Condition="'$(Loader)' == 'UmmBridge'">UnityConsole.Reforged.UmmBridge.dll</_Assembly>
+      <_Assembly Condition="'$(Loader)' == 'UmmDirect' or '$(Loader)' == 'UmmCoexistence'">UnityConsole.Reforged.UMM.dll</_Assembly>
+      <_Destination>$(_OutputRoot)\$(_Storefront)\$(Loader)</_Destination>
+      <_Response>$(_Destination)\Compile.rsp</_Response>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(Loader)' != 'UmmBridge'">
+      <!-- The order is part of the deterministic release compiler input. -->
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireAchievements.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireAuthoredRoutes.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireBoardingRecovery.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireCharacter.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireCharacterAnimal.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireCharacterCreation.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireCharacterOptions.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireCharacterRanger.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireConsole.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireCrewCondition.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireCrewHealth.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireCrewTraining.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireDialogue.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireEnchantments.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireEquipmentInspector.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireGameRules.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireGlobals.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireInventory.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireInventoryOrder.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireInventoryTransfer.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireItemExport.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireLegacyOptions.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireLocalTravel.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireMapActions.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireMapTraversal.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireParty.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfirePartyRecovery.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireQuests.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireRangerCompanionLifecycle.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireReputation.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireShipAccess.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireShipAcquisition.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireShipCapacity.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireShipDuel.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireShipDuelInjuries.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireShipEquipment.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireShipService.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireTime.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireTravel.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireWallet.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Host\HostCompatibility.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Host\NativeInputGate.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Host\ReforgedBepInExHost.cs" Condition="'$(Loader)' == 'BepInEx'"/>
+      <_SharedSource Include="$(_SourceRoot)\Host\ReforgedRuntime.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\UI\OverlayBoarding.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\UI\OverlayCharacter.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\UI\OverlayEdits.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\UI\OverlayEnchantments.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\UI\OverlayEquipmentInspector.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\UI\OverlayGameRules.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\UI\OverlayInventory.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\UI\OverlayInventoryReputation.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\UI\OverlayInventoryTransfer.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\UI\OverlayMapControls.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\UI\OverlayQuest.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\UI\OverlayShip.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\UI\OverlayShipOperations.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\UI\OverlayShortcuts.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\UI\OverlayStory.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\UI\OverlayTravel.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\UI\OverlayWindow.cs"/>
+    </ItemGroup>
+    <ItemGroup>
+      <_VariantSource Include="$(_SourceRoot)\Host\Umm\ReforgedUmmHost.cs" Condition="'$(Loader)' == 'UmmDirect' or '$(Loader)' == 'UmmCoexistence'"/>
+      <_VariantSource Include="$(_SourceRoot)\Host\Umm\ReforgedUmmBridge.cs" Condition="'$(Loader)' == 'UmmBridge'"/>
+      <_Argument Include="/nostdlib+;/target:library;/optimize+;/deterministic+;/langversion:7.3;/warnaserror+;/utf8output"/>
+      <_Argument Include="&quot;/pathmap:$(MSBuildProjectDirectory)=/_/UnityConsoleReforged&quot;"/>
+      <_Argument Include="&quot;/out:$(_Destination)\$(_Assembly)&quot;"/>
+      <_Argument Include="@(_Reference->'&quot;/reference:%(FullPath)&quot;')"/>
+
+    </ItemGroup>
+    <MakeDir Directories="$(_Destination)"/>
+    <WriteLinesToFile File="$(_Response)" Lines="@(_Argument);@(_SharedSource->'&quot;%(FullPath)&quot;');@(_VariantSource->'&quot;%(FullPath)&quot;')" Overwrite="true" Encoding="UTF-8"/>
+    <Exec Command="dotnet &quot;$(_Compiler)&quot; /noconfig @&quot;$(_Response)&quot;" />
+    <Copy SourceFiles="$(_Info)" DestinationFiles="$(_Destination)\Info.json"
+          Condition="'$(Loader)' == 'UmmDirect' or '$(Loader)' == 'UmmCoexistence'"/>
+    <GetFileHash Files="$(_Destination)\$(_Assembly)" Algorithm="SHA256">
+      <Output TaskParameter="Hash" PropertyName="_ProductSHA256"/>
+    </GetFileHash>
+    <WriteLinesToFile File="$(_Destination)\SHA256SUMS.txt" Lines="$(_ProductSHA256)  $(_Assembly)" Overwrite="true"/>
+    <Message Text="$(_Storefront) $(Loader) $(_Assembly) SHA-256 $(_ProductSHA256)" Importance="High"/>
+  </Target>
+</Project>
