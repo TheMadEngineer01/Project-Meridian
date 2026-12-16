@@ -430,7 +430,7 @@ namespace UnityConsole.Reforged.UI
             if (!IsShipReady)
             {
                 GUI.Label(new Rect(area.x + 14f, area.y + 12f, area.width - 28f, 62f),
-                    "Load a game to manage your ship.", helpStyle);
+                    L("ship.load", "Load a game to manage your ship."), helpStyle);
                 return;
             }
 
@@ -447,7 +447,7 @@ namespace UnityConsole.Reforged.UI
                 float bodyWidth = width - 2f * left;
                 if (HasShipPreview)
                 {
-                    GUI.Label(new Rect(left, 8f, bodyWidth, 28f), "Preview ship change", headingStyle);
+                    GUI.Label(new Rect(left, 8f, bodyWidth, 28f), L("ship.preview", "Preview ship change"), headingStyle);
                     GUI.Label(new Rect(left, 38f, bodyWidth, 81f),
                         boardingCheckpointPreview ? BoardingCheckpointDescription : shipEdits.Description, helpStyle);
                     DrawShipButton(new Rect(left, 119f, 92f, 29f), ShipControl.Apply, "Apply");
@@ -466,20 +466,23 @@ namespace UnityConsole.Reforged.UI
                     return;
                 }
 
-                GUI.Label(new Rect(left, 5f, bodyWidth, 27f), "Crew management", headingStyle);
-                DrawShipButton(new Rect(left, 34f, Mathf.Min(bodyWidth, 172f), 29f), ShipControl.Heal, "Heal Entire Crew");
+                GUI.Label(new Rect(left, 5f, bodyWidth, 27f), L("ship.crew", "Crew management"), headingStyle);
+                DrawShipButton(new Rect(left, 34f, Mathf.Min(bodyWidth, 220f), 29f), ShipControl.Heal,
+                    L("ship.heal.name", "Heal Entire Crew"));
                 string crewInfo = shipCrewUnavailable ?? (crewHealPreview.InjuredCrewCount == 0
-                    ? "No injured crew members."
-                    : $"{crewHealPreview.InjuryCount} injuries across {crewHealPreview.InjuredCrewCount} crew members{(shipInPort ? " · Undo available" : ".")}");
+                    ? L("ship.injuries.none", "No injured crew members.")
+                    : L("ship.injuries.count", "{0} injuries across {1} crew members", crewHealPreview.InjuryCount, crewHealPreview.InjuredCrewCount) +
+                        (shipInPort ? " · " + L("ship.undo.available", "Undo available") : "."));
                 GUI.Label(new Rect(left, 65f, bodyWidth, 23f), crewInfo, helpStyle);
 
                 DrawCrewTraining(left, bodyWidth);
 
-                GUI.Label(new Rect(left, 248f, bodyWidth, 27f), "Supply capacity", headingStyle);
+                GUI.Label(new Rect(left, 248f, bodyWidth, 27f), L("ship.capacity", "Supply capacity"), headingStyle);
                 DrawShipButton(new Rect(left, 278f, 34f, 27f), ShipControl.PreviousSupply, "‹");
                 DrawShipButton(new Rect(left + 39f, 278f, 34f, 27f), ShipControl.NextSupply, "›");
                 GUI.Label(new Rect(left + 82f, 278f, bodyWidth - 82f, 27f), SelectedSupplyName, bodyStyle);
-                string supplyInfo = shipSupplyUnavailable ?? $"{shipStock:N0} aboard   /   {shipLimit:N0} maximum";
+                string supplyInfo = shipSupplyUnavailable ?? L("ship.supply.count", "{0} aboard / {1} maximum",
+                    shipStock.ToString("N0"), shipLimit.ToString("N0"));
                 GUI.Label(new Rect(left, 306f, bodyWidth, 23f), supplyInfo, helpStyle);
                 float stepWidth = Mathf.Min(65f, (bodyWidth - 18f) / 4f);
                 DrawShipButton(new Rect(left, 332f, stepWidth, 27f), ShipControl.LessTen, "−10");
@@ -487,8 +490,10 @@ namespace UnityConsole.Reforged.UI
                 DrawShipButton(new Rect(left + 2f * (stepWidth + 6f), 332f, stepWidth, 27f), ShipControl.More, "+1");
                 DrawShipButton(new Rect(left + 3f * (stepWidth + 6f), 332f, stepWidth, 27f), ShipControl.MoreTen, "+10");
                 float serviceWidth = Mathf.Min((bodyWidth - 8f) / 2f, 175f);
-                DrawShipButton(new Rect(left, 367f, serviceWidth, 27f), ShipControl.RepairShip, "Repair Hull and Sails");
-                DrawShipButton(new Rect(left + serviceWidth + 8f, 367f, serviceWidth, 27f), ShipControl.RefillSupplies, "Refill Supplies");
+                DrawShipButton(new Rect(left, 367f, serviceWidth, 27f), ShipControl.RepairShip,
+                    L("ship.repair", "Repair Hull and Sails"));
+                DrawShipButton(new Rect(left + serviceWidth + 8f, 367f, serviceWidth, 27f), ShipControl.RefillSupplies,
+                    L("ship.refill", "Refill Supplies"));
                 if (showCheckpoint)
                     DrawShipButton(new Rect(left, 402f, Mathf.Min(226f, bodyWidth), 29f), ShipControl.BoardingCheckpoint, "Save Pre-Boarding Checkpoint");
                 if (shipEdits.HasUndo)
@@ -502,24 +507,27 @@ namespace UnityConsole.Reforged.UI
 
         private void DrawCrewTraining(float left, float width)
         {
-            GUI.Label(new Rect(left, 92f, width, 27f), "Crew training", headingStyle);
+            GUI.Label(new Rect(left, 92f, width, 27f), L("ship.training", "Crew training"), headingStyle);
             DeadfireCrewTrainingRow sailor = SelectedSailor;
             if (sailor == null)
             {
                 GUI.Label(new Rect(left, 124f, width, 46f),
-                    shipTrainingUnavailable ?? "Assign a sailor to your ship to train them.", helpStyle);
+                    shipTrainingUnavailable ?? L("ship.training.assign", "Assign a sailor to your ship to train them."), helpStyle);
                 return;
             }
 
             DrawShipButton(new Rect(left, 122f, 34f, 27f), ShipControl.PreviousSailor, "‹");
             DrawShipButton(new Rect(left + 39f, 122f, 34f, 27f), ShipControl.NextSailor, "›");
             GUI.Label(new Rect(left + 82f, 122f, width - 82f, 27f), $"{sailor.Name} · {sailor.Job}", bodyStyle);
-            GUI.Label(new Rect(left, 151f, width, 23f), $"{sailor.Tales} Sailor Tales · Job rank {sailor.Rank}", helpStyle);
+            GUI.Label(new Rect(left, 151f, width, 23f), L("ship.training.score", "{0} Sailor Tales · Job rank {1}", sailor.Tales, sailor.Rank), helpStyle);
             float buttonWidth = Mathf.Min(150f, (width - 8f) / 2f);
-            DrawShipButton(new Rect(left, 176f, buttonWidth, 27f), ShipControl.Train, "Next rank");
-            DrawShipButton(new Rect(left + buttonWidth + 8f, 176f, buttonWidth, 27f), ShipControl.TrainToCap, "Train to cap");
-            DrawShipButton(new Rect(left, 209f, buttonWidth, 27f), ShipControl.MaxSailor, "Max All Jobs");
-            DrawShipButton(new Rect(left + buttonWidth + 8f, 209f, buttonWidth, 27f), ShipControl.MaxCrew, "Max Entire Crew");
+            DrawShipButton(new Rect(left, 176f, buttonWidth, 27f), ShipControl.Train, L("ship.training.next", "Next rank"));
+            DrawShipButton(new Rect(left + buttonWidth + 8f, 176f, buttonWidth, 27f), ShipControl.TrainToCap,
+                L("ship.training.cap", "Train to cap"));
+            DrawShipButton(new Rect(left, 209f, buttonWidth, 27f), ShipControl.MaxSailor,
+                L("ship.training.max-jobs", "Max All Jobs"));
+            DrawShipButton(new Rect(left + buttonWidth + 8f, 209f, buttonWidth, 27f), ShipControl.MaxCrew,
+                L("ship.training.max-crew", "Max Entire Crew"));
         }
 
         private void RevealShipFocus(float viewport)
@@ -566,7 +574,7 @@ namespace UnityConsole.Reforged.UI
             try
             {
                 GUI.enabled = previous && active;
-                clicked = GUI.Button(rect, new GUIContent(label, ShipTopics[(int)control].Description), buttonStyle);
+                clicked = GUI.Button(rect, new GUIContent(LocalAction(label), ShipTopics[(int)control].Description), buttonStyle);
             }
             finally { GUI.enabled = previous; }
             if (clicked)

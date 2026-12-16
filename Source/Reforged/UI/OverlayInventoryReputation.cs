@@ -239,7 +239,7 @@ namespace UnityConsole.Reforged.UI
                 GUI.SetNextControlName(ReputationScoreField);
                 bool oldEnabled = GUI.enabled;
                 GUI.enabled = oldEnabled && ReputationControlEnabled(ReputationControl.Score);
-                reputationScore = GUI.TextField(new Rect(x + 137f, y + 142f, 93f, 25f), reputationScore, 12);
+                reputationScore = GUI.TextField(new Rect(x + 137f, y + 142f, 93f, 25f), reputationScore, 12, entryStyle);
                 GUI.enabled = oldEnabled;
                 if (reputationEditing && Event.current.type == EventType.Repaint)
                     GUI.FocusControl(ReputationScoreField);
@@ -262,7 +262,7 @@ namespace UnityConsole.Reforged.UI
             GUI.enabled = previous && ReputationControlEnabled(control);
             try
             {
-                if (GUI.Button(rect, label, buttonStyle))
+                if (GUI.Button(rect, LocalAction(label), buttonStyle))
                 {
                     reputationEditing = false;
                     GUIUtility.keyboardControl = 0;

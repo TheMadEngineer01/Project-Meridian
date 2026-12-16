@@ -9,7 +9,7 @@ using BepInEx;
 
 namespace UnityConsole.Reforged.Host
 {
-    [BepInPlugin("unityconsole.reforged.ummbridge", "Unity Console: Reforged UMM Bridge", "0.1.0")]
+    [BepInPlugin("unityconsole.reforged.ummbridge", "Unity Console: Reforged UMM Bridge", "2.0.0")]
     [BepInDependency("unityconsole.reforged")]
     public sealed class ReforgedUmmBridge : BaseUnityPlugin
     {
@@ -27,6 +27,8 @@ namespace UnityConsole.Reforged.Host
         private Assembly manager, harmony;
         private string managerPath;
         private bool started;
+        private string bridgeOwner;
+        private const string BridgeLease = Lease + ".ummbridge";
 
         private void Awake()
         {
@@ -105,6 +107,10 @@ namespace UnityConsole.Reforged.Host
                     null, new[] { typeof(bool) }, null);
                 if (run == null || run.ReturnType != typeof(void))
                     throw new InvalidOperationException("The pinned UMM manager startup contract was not found.");
+                bridgeOwner = Domain.GetData(Lease) as string;
+                if (string.IsNullOrEmpty(bridgeOwner) || Domain.GetData(BridgeLease) != null)
+                    throw new InvalidOperationException("Reforged requires a single active BepInEx owner before UMM starts.");
+                Domain.SetData(BridgeLease, bridgeOwner);
                 run.Invoke(null, new object[] { true });
                 if (Loaded("0Harmony").Length != 1 || Loaded("UnityModManager").Length != 1)
                     throw new InvalidOperationException("UMM startup loaded a competing runtime assembly.");
@@ -125,6 +131,9 @@ namespace UnityConsole.Reforged.Host
         private void StopListening()
         {
             Domain.AssemblyLoad -= OnAssemblyLoad;
+            if (bridgeOwner != null && string.Equals(Domain.GetData(BridgeLease) as string, bridgeOwner, StringComparison.Ordinal))
+                Domain.SetData(BridgeLease, null);
+            bridgeOwner = null;
             Domain.AssemblyResolve -= ResolveManagerHarmony;
         }
 

@@ -500,28 +500,32 @@ namespace UnityConsole.Reforged.UI
             float width = area.width - 2f * pad;
             if (!StoryReady)
             {
-                GUI.Label(new Rect(x, y + 12f, width, 60f), "Load a game to view its Story controls.", helpStyle);
+                GUI.Label(new Rect(x, y + 12f, width, 60f), L("story.load", "Load a game to view its Story controls."), helpStyle);
                 return;
             }
             UpdateStoryEditor();
             if (InStoryPreview)
             {
                 GUI.Label(new Rect(x, y + 8f, width, 28f),
-                    cheatEdits.HasPreview ? "Preview cheat setting" :
-                    achievementEdits.HasPreview ? "Preview achievement reporting" :
-                    storyRulePreview != null ? "Preview game rule" : dialogueDebugEdits.HasPreview ? "Preview localization debugging" :
+                    cheatEdits.HasPreview ? L("story.cheats.preview", "Preview cheat setting") :
+                    achievementEdits.HasPreview ? L("story.achievements.preview", "Preview achievement reporting") :
+                    storyRulePreview != null ? L("story.rule.preview", "Preview game rule") :
+                    dialogueDebugEdits.HasPreview ? L("story.localization.preview", "Preview localization debugging") :
                     HasStructuredStoryPreview ? StructuredStoryPreviewTitle :
-                    storyCommandPreview != null ? "Preview native command" :
-                    storyRestorePreview ? "Preview checkpoint restore" : "Preview global value", headingStyle);
+                    storyCommandPreview != null ? L("story.console.preview", "Preview native command") :
+                    storyRestorePreview ? L("checkpoint.preview", "Preview checkpoint restore") :
+                    L("story.globals.preview", "Preview global value"), headingStyle);
                 string description = cheatEdits.HasPreview ? cheatEdits.Description :
                     achievementEdits.HasPreview ? achievementEdits.Description :
                     storyRulePreview != null ? storyRulePreview.Text : dialogueDebugEdits.HasPreview ? dialogueDebugEdits.Description :
                     HasStructuredStoryPreview ? StructuredStoryPreviewText :
                     storyCommandPreview != null
-                    ? $"{storyCommandPreview.Command}\nReforged will create a native save checkpoint. Restoration covers the saved game state."
+                    ? storyCommandPreview.Command + "\n" + L("story.console.checkpoint",
+                        "Reforged will create a native save checkpoint. Restoration covers the saved game state.")
                     : storyRestorePreview
-                    ? $"{storyCheckpoint.Label}\nReturn to {storyCheckpoint.MapName}. Restoring this save will discard later progress."
-                    : $"{storyPreview.Entry.Name}\n{storyPreview.Entry.CurrentValue} → {storyPreview.NewValue}\nReforged will create a separate save before writing the stored value.";
+                    ? storyCheckpoint.Label + "\n" + L("character.restore.warning", "Return to {0}. Restoring discards later progress.", storyCheckpoint.MapName)
+                    : $"{storyPreview.Entry.Name}\n{storyPreview.Entry.CurrentValue} → {storyPreview.NewValue}\n" +
+                        L("story.globals.checkpoint", "Reforged will create a separate save before writing the stored value.");
                 GUI.Label(new Rect(x, y + 41f, width, 86f), description, helpStyle);
                 DrawStoryButton(new Rect(x, y + 130f, 92f, 28f), StoryControl.Confirm, storyRestorePreview ? "Restore" : "Apply");
                 DrawStoryButton(new Rect(x + 100f, y + 130f, 92f, 28f), StoryControl.Cancel, "Cancel");
@@ -531,17 +535,18 @@ namespace UnityConsole.Reforged.UI
             const float gap = 5f;
             float tabWidth = (width - 5f * gap) / 6.5f;
             float tabX = x;
-            DrawStoryButton(new Rect(tabX, y + 5f, tabWidth, 28f), StoryControl.GlobalsTab, "Globals", WantsGlobals);
+            DrawStoryButton(new Rect(tabX, y + 5f, tabWidth, 28f), StoryControl.GlobalsTab, L("story.globals.tab", "Globals"), WantsGlobals);
             tabX += tabWidth + gap;
-            DrawStoryButton(new Rect(tabX, y + 5f, tabWidth, 28f), StoryControl.QuestsTab, "Quests", storyQuestsTab);
+            DrawStoryButton(new Rect(tabX, y + 5f, tabWidth, 28f), StoryControl.QuestsTab, L("story.quests.tab", "Quests"), storyQuestsTab);
             tabX += tabWidth + gap;
-            DrawStoryButton(new Rect(tabX, y + 5f, tabWidth, 28f), StoryControl.DialogueTab, "Dialogue", storyDialogueTab);
+            DrawStoryButton(new Rect(tabX, y + 5f, tabWidth, 28f), StoryControl.DialogueTab, L("story.dialogue.tab", "Dialogue"), storyDialogueTab);
             tabX += tabWidth + gap;
-            DrawStoryButton(new Rect(tabX, y + 5f, tabWidth, 28f), StoryControl.ConsoleTab, "Console", storyConsoleTab);
+            DrawStoryButton(new Rect(tabX, y + 5f, tabWidth, 28f), StoryControl.ConsoleTab, L("story.console.tab", "Console"), storyConsoleTab);
             tabX += tabWidth + gap;
-            DrawStoryButton(new Rect(tabX, y + 5f, 1.5f * tabWidth, 28f), StoryControl.AchievementsTab, "Achievements", storyAchievementsTab);
+            DrawStoryButton(new Rect(tabX, y + 5f, 1.5f * tabWidth, 28f), StoryControl.AchievementsTab,
+                L("story.achievements.tab", "Achievements"), storyAchievementsTab);
             tabX += 1.5f * tabWidth + gap;
-            DrawStoryButton(new Rect(tabX, y + 5f, tabWidth, 28f), StoryControl.RulesTab, "Rules", storyRulesTab);
+            DrawStoryButton(new Rect(tabX, y + 5f, tabWidth, 28f), StoryControl.RulesTab, L("story.rules.tab", "Rules"), storyRulesTab);
             if (storyRulesTab)
             {
                 DrawStoryRules(new Rect(x, y + 41f, width, area.height - 49f));
@@ -574,11 +579,13 @@ namespace UnityConsole.Reforged.UI
             DeadfireGlobalEntry selected = SelectedGlobal;
             DrawStoryButton(new Rect(x, y + 74f, 32f, 26f), StoryControl.Previous, "‹");
             DrawStoryButton(new Rect(x + 38f, y + 74f, 32f, 26f), StoryControl.Next, "›");
-            GUI.Label(new Rect(x + 80f, y + 74f, width - 80f, 26f), selected?.Name ?? "No matching global values", bodyStyle);
+            GUI.Label(new Rect(x + 80f, y + 74f, width - 80f, 26f), selected?.Name ??
+                L("story.globals.none", "No matching global values"), bodyStyle);
             if (selected != null)
             {
                 GUI.Label(new Rect(x, y + 106f, width, 25f),
-                    $"Stored {selected.CurrentValue}   ·   Initial {selected.InitialValue}   ·   {storyIndex + 1}/{storyGlobals.Count}", helpStyle);
+                    L("story.globals.row", "Stored {0} · Initial {1} · {2}/{3}", selected.CurrentValue, selected.InitialValue,
+                        storyIndex + 1, storyGlobals.Count), helpStyle);
                 GUI.Label(new Rect(x, y + 137f, width, 42f), selected.Comment, helpStyle);
                 storyValue = DrawStoryField(new Rect(x, y + 183f, 111f, 27f), StoryControl.Value, StoryValueField, storyValue, 11);
                 DrawStoryButton(new Rect(x + 122f, y + 183f, Mathf.Min(width - 122f, 141f), 27f), StoryControl.Edit, "Preview Edit");
@@ -669,7 +676,7 @@ namespace UnityConsole.Reforged.UI
             {
                 GUI.enabled = previous && StoryControlEnabled(control);
                 GUI.SetNextControlName(name);
-                return GUI.TextField(rect, value, limit);
+                return GUI.TextField(rect, value, limit, entryStyle);
             }
             finally { GUI.enabled = previous; }
         }
@@ -693,7 +700,7 @@ namespace UnityConsole.Reforged.UI
                         alignment = TextAnchor.MiddleCenter,
                         padding = new RectOffset(3, 3, 0, 0)
                     };
-                clicked = GUI.Button(rect, new GUIContent(label, StoryTopics[(int)control].Description), compactStoryButton);
+                clicked = GUI.Button(rect, new GUIContent(LocalAction(label), StoryTopics[(int)control].Description), compactStoryButton);
             }
             finally { GUI.enabled = previous; }
             if (clicked)

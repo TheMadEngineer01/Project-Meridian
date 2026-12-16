@@ -1,13 +1,29 @@
-# Changelog
+# Unity Console: Reforged 2.0.0
 
-## 1.0.0
+Maintained by **The Mad Engineer** for Pillars of Eternity II: Deadfire.
 
-Initial public release of Unity Console: Reforged for Pillars of Eternity II: Deadfire. The distribution version is v1.0.0. The qualified v0.1.0 runtime and loader metadata are unchanged. [Release version notes](Release-Version.md)
+## Interface and profiles
 
-- Provides a movable overlay with contextual help and opacity controls.
-- Adds native character, party, Ranger companion, inventory, equipment, reputation, ship, crew, travel, quest, dialogue, and game-rule controls.
-- Provides change previews and local recovery through Undo or native save checkpoints where applicable.
-- Offers separate local cheat-mode and achievement-reporting controls.
-- Provides Windows x64 packages for BepInEx, Unity Mod Manager DoorstopProxy, and both loaders together, plus reproducible source.
+- Move and resize the overlay, adjust opacity and scale interface elements and text separately.
+- Choose from nine XML language packs and configure shortcuts with conflict detection.
+- Save, import and export gameplay profiles or select a preset.
 
-See the [user guide](User-Guide.md) and [compatibility notes](Compatibility.md) for supported scenarios and availability.
+## Party, equipment and conversations
+
+- Manage up to 14 primary characters with the experimental party setting. Ranger animals have separate slots.
+- Search items, abilities, passive talents and enchantments by name or ID. Check the source catalogue for selected rewards, locations and merchants.
+- Preview compatible enchantment changes and remove an eligible upgrade when another supported branch remains.
+- Use Banter Booster for more chances at ambient exchanges and All Companion Comments for eligible speakers in supported conversations. Both options are off by default.
+- Adjust selected skill or attribute thresholds on eligible player responses.
+
+## Combat and exploration
+
+- Configure local movement, stealth, friendly damage, real-time recovery and cooldowns, disengagement, automatic healing, camera zoom, loot reach, trap detection, routine arrival saves and party XP.
+- See current HP, effective maximum, surplus and the uninjured maximum when it differs. Healing preserves an existing surplus.
+- Restore Cipher Focus up to the native starting limit outside combat. The spell menu waits for a selected caster during input and turn changes.
+
+## Installation
+
+Use BepInEx, Unity Mod Manager with DoorstopProxy, or the combined configuration. The combined package runs one Reforged overlay under BepInEx.
+
+[Installation](Installation.md) · [Controls and save recovery](User-Guide.md) · [Compatibility and limitations](Compatibility.md)

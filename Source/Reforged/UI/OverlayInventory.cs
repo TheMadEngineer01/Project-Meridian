@@ -550,9 +550,9 @@ namespace UnityConsole.Reforged.UI
             inventoryHovered = null;
             if (!IsInventoryReady)
             {
-                GUI.Label(new Rect(area.x + 14f, area.y + 12f, area.width - 28f, 28f), "Party stash", headingStyle);
+                GUI.Label(new Rect(area.x + 14f, area.y + 12f, area.width - 28f, 28f), L("inventory.stash", "Party stash"), headingStyle);
                 GUI.Label(new Rect(area.x + 14f, area.y + 48f, area.width - 28f, 48f),
-                    "Load a game to manage the party stash.", helpStyle);
+                    L("inventory.load", "Load a game to manage the party stash."), helpStyle);
                 return;
             }
             if (inventoryReputationOpen)
@@ -568,7 +568,8 @@ namespace UnityConsole.Reforged.UI
 
             if (inventoryEdits.HasPreview)
             {
-                GUI.Label(new Rect(area.x + 13f, area.y + 9f, area.width - 26f, 29f), "Review inventory action", headingStyle);
+                GUI.Label(new Rect(area.x + 13f, area.y + 9f, area.width - 26f, 29f),
+                    L("inventory.review", "Review inventory action"), headingStyle);
                 GUI.Label(new Rect(area.x + 13f, area.y + 44f, area.width - 26f, 78f), inventoryEdits.Description, helpStyle);
                 DrawInventoryButton(new Rect(area.x + 13f, area.y + 128f, 91f, 29f), InventoryControl.Apply, "Apply");
                 DrawInventoryButton(new Rect(area.x + 111f, area.y + 128f, 91f, 29f), InventoryControl.Cancel, "Cancel");
@@ -593,8 +594,8 @@ namespace UnityConsole.Reforged.UI
                     Event.current.Use();
                 }
 
-                GUI.Label(new Rect(left, 9f, 91f, 27f), "Find item", headingStyle);
-                Rect search = new Rect(left + 93f, 9f, right - left - 93f, 27f);
+                GUI.Label(new Rect(left, 9f, 144f, 27f), L("inventory.find", "Find item"), headingStyle);
+                Rect search = new Rect(left + 145f, 9f, right - left - 145f, 27f);
                 SetInventoryQuery(DrawInventoryField(search, InventoryControl.Search, inventoryQuery, 100));
                 DrawInventoryButton(categoryButton, InventoryControl.Category,
                     InventoryCategoryName(inventoryCategory) + (inventoryCategoryOpen ? "  ▴" : "  ▾"), inventoryCategoryOpen);
@@ -603,10 +604,11 @@ namespace UnityConsole.Reforged.UI
                     return;
 
                 string selected = inventoryQuantity >= 0
-                    ? selectedInventoryName + "  ·  " + inventoryQuantity + (EquipmentSelected ? " eligible in stash" : " in stash")
-                    : "Select an item";
+                    ? EquipmentSelected ? L("inventory.selected.eligible", "{0} · {1} eligible in stash", selectedInventoryName, inventoryQuantity)
+                        : L("inventory.selected.count", "{0} · {1} in stash", selectedInventoryName, inventoryQuantity)
+                    : L("inventory.selected.none", "Select an item");
                 GUI.Label(new Rect(left, 159f, right - left, 25f), selected, headingStyle);
-                GUI.Label(new Rect(left, InventoryAmountTop, 76f, 26f), "Quantity", bodyStyle);
+                GUI.Label(new Rect(left, InventoryAmountTop, 76f, 26f), L("inventory.quantity", "Quantity"), bodyStyle);
                 DrawInventoryButton(new Rect(left + 79f, InventoryAmountTop, 36f, 26f), InventoryControl.Less, "−1");
                 SetInventoryAmount(DrawInventoryField(new Rect(left + 120f, InventoryAmountTop, 105f, 26f),
                     InventoryControl.Amount, inventoryAmount, 10));
@@ -623,23 +625,29 @@ namespace UnityConsole.Reforged.UI
                 }
 
                 float actionWidth = (right - left - 8f) / 2f;
-                DrawInventoryButton(new Rect(left, InventoryActionsTop, actionWidth, 27f), InventoryControl.Add, "Add to stash");
+                DrawInventoryButton(new Rect(left, InventoryActionsTop, actionWidth, 27f), InventoryControl.Add,
+                    L("inventory.add.name", "Add to stash"));
                 DrawInventoryButton(new Rect(left + actionWidth + 8f, InventoryActionsTop, actionWidth, 27f),
-                    InventoryControl.Remove, "Remove from stash");
+                    InventoryControl.Remove, L("inventory.remove.name", "Remove from stash"));
                 float copperWidth = Mathf.Min(105f, (right - left - 14f) / 3f);
-                string walletLabel = DeadfireLegacyOptions.IsShopOpen ? "Shop · Copper" : "Copper";
+                string walletLabel = DeadfireLegacyOptions.IsShopOpen ? L("inventory.wallet.shop", "Shop · Copper") :
+                    L("inventory.wallet", "Copper");
                 GUI.Label(new Rect(left, 284f, right - left - 2f * copperWidth - 14f, 26f),
-                    copperBalance >= 0 ? $"{walletLabel} {copperBalance:N0}" : "Copper unavailable", bodyStyle);
+                    copperBalance >= 0 ? $"{walletLabel} {copperBalance:N0}" :
+                        L("inventory.copper-unavailable", "Copper unavailable"), bodyStyle);
                 DrawInventoryButton(new Rect(right - 2f * copperWidth - 7f, 284f, copperWidth, 27f),
-                    InventoryControl.AddCopper, "Add copper");
+                    InventoryControl.AddCopper, L("inventory.copper.add", "Add copper"));
                 DrawInventoryButton(new Rect(right - copperWidth, 284f, copperWidth, 27f),
-                    InventoryControl.RemoveCopper, "Remove copper");
-                DrawInventoryButton(new Rect(right - 138f, 317f, 138f, 26f), InventoryControl.Export, "Export item template");
-                DrawInventoryButton(new Rect(left, 349f, actionWidth, 26f), InventoryControl.Reputation, "Reputation");
+                    InventoryControl.RemoveCopper, L("inventory.copper.remove", "Remove copper"));
+                DrawInventoryButton(new Rect(right - 191f, 317f, 191f, 26f), InventoryControl.Export,
+                    L("inventory.export.name", "Export item template"));
+                DrawInventoryButton(new Rect(left, 349f, actionWidth, 26f), InventoryControl.Reputation,
+                    L("inventory.reputation.name", "Reputation"));
                 DrawInventoryButton(new Rect(left + actionWidth + 8f, 349f, actionWidth, 26f), InventoryControl.FreeRecipes,
-                    "Free recipes " + (DeadfireLegacyOptions.FreeRecipesEnabled ? "on" : "off"));
-                DrawInventoryButton(new Rect(left, 380f, 145f, 26f), InventoryControl.Transfer, "Storage tools");
-                string status = snapshot.InCombat ? "Inventory changes are available outside combat." : inventoryStatus;
+                    L("inventory.recipes.name", "Free recipes") + " · " + LocalAction(DeadfireLegacyOptions.FreeRecipesEnabled ? "On" : "Off"));
+                DrawInventoryButton(new Rect(left, 380f, 185f, 26f), InventoryControl.Transfer,
+                    L("inventory.transfer.name", "Storage tools"));
+                string status = snapshot.InCombat ? L("inventory.combat", "Inventory changes are available outside combat.") : inventoryStatus;
                 if (inventoryEdits.HasUndo)
                     DrawInventoryButton(new Rect(left, 317f, 75f, 26f), InventoryControl.Undo, "Undo");
                 if (!string.IsNullOrEmpty(status))
@@ -649,15 +657,26 @@ namespace UnityConsole.Reforged.UI
             finally { GUI.EndScrollView(); }
         }
 
-        private static string InventoryCategoryName(DeadfireInventoryCategory category) =>
-            category == DeadfireInventoryCategory.All ? "All items" : category.ToString();
+        private static string InventoryCategoryName(DeadfireInventoryCategory category)
+        {
+            switch (category)
+            {
+                case DeadfireInventoryCategory.All: return L("inventory.class.all", "All items");
+                case DeadfireInventoryCategory.Consumables: return L("inventory.class.consumables", "Consumables");
+                case DeadfireInventoryCategory.Ingredients: return L("inventory.class.ingredients", "Ingredients");
+                case DeadfireInventoryCategory.Weapons: return L("inventory.class.weapons", "Weapons");
+                case DeadfireInventoryCategory.Armor: return L("inventory.class.armor", "Armor");
+                default: return category.ToString();
+            }
+        }
 
         private void DrawInventoryResults(float left, float right, Rect categoryMenu)
         {
             int count = inventoryResults.Count;
-            string resultCount = count == 0 ? "No matching items" : count == 1 ? "1 item" : count + " items";
+            string resultCount = count == 0 ? L("inventory.result.none", "No matching items") :
+                count == 1 ? L("inventory.result.one", "1 item") : L("inventory.result.count", "{0} items", count);
             if (InventoryPageCount > 1)
-                resultCount += "  ·  Page " + (inventoryPage + 1) + " of " + InventoryPageCount;
+                resultCount += "  ·  " + L("inventory.result.page", "Page {0} of {1}", inventoryPage + 1, InventoryPageCount);
             float summaryLeft = categoryMenu.xMax + 10f;
             GUI.Label(new Rect(summaryLeft, 42f, Mathf.Max(0f, right - summaryLeft - 86f), 25f), resultCount, mutedStyle);
             DrawInventoryButton(new Rect(right - 78f, 42f, 36f, 25f), InventoryControl.PreviousPage, "‹");
@@ -748,7 +767,7 @@ namespace UnityConsole.Reforged.UI
             GUI.SetNextControlName(InventoryFieldName(control));
             bool previous = GUI.enabled;
             GUI.enabled = previous && IsInventoryControlAvailable(control);
-            try { return GUI.TextField(rect, value, length); }
+            try { return GUI.TextField(rect, value, length, entryStyle); }
             finally { GUI.enabled = previous; }
         }
 
@@ -763,7 +782,7 @@ namespace UnityConsole.Reforged.UI
             GUI.enabled = previous && IsInventoryControlAvailable(control);
             try
             {
-                if (GUI.Button(rect, label, buttonStyle))
+                if (GUI.Button(rect, LocalAction(label), buttonStyle))
                     ActivateInventory(control);
             }
             finally { GUI.enabled = previous; }

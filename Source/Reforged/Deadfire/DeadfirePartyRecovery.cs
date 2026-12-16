@@ -71,7 +71,7 @@ namespace UnityConsole.Reforged.Deadfire
                 {
                     if (member != null && PartyManager.IsControllablePartyMember(member) &&
                         member.Health != null && !member.Health.IsDeadOrUnconscious &&
-                        member.Health.CurrentHealth > 0f && member.Health.CurrentHealth < member.Health.MaxHealth)
+                        member.Health.CurrentHealth > 0f && member.Health.CurrentHealth < member.Health.MaxHealth * ToolkitProfile.Current.Factor(ToolkitProfile.Rule.HealBelow))
                         DeadfireCharacter.SetPositiveHealth(member.Health, member.Health.MaxHealth);
                 }
             }
@@ -146,13 +146,15 @@ namespace UnityConsole.Reforged.Deadfire
                 target => read(target) == !previous && write(target, previous)) };
         }
 
+        internal static bool IsHealthField(Field field) => field != null && field.ReadExtra == HealthSummary;
+
         private static string HealthSummary(CharacterStatsMutable character)
         {
             Health health = character.GetComponent<Health>();
             if (health.IsUnconsciousButNotDead)
                 return "Unconscious";
-            return health.CurrentHealth.ToString("0.##", CultureInfo.InvariantCulture) + " / " +
-                health.MaxHealth.ToString("0.##", CultureInfo.InvariantCulture) + " HP";
+            return DeadfireParty.FormatHealth(health.CurrentHealth, DeadfireParty.EffectiveHealthCap(character),
+                DeadfireParty.UninjuredHealthCap(character));
         }
 
         private static string HealthIdentity(float current, float maximum) =>
@@ -162,9 +164,10 @@ namespace UnityConsole.Reforged.Deadfire
         {
             Health health = character.GetComponent<Health>();
             float before = health.CurrentHealth;
-            float maximum = health.MaxHealth;
-            if (WriteHealthValue == null || !(before > 0f && before < maximum) || float.IsInfinity(maximum))
+            float? cached = DeadfireParty.EffectiveHealthCap(character);
+            if (WriteHealthValue == null || !(before > 0f && before < cached))
                 return Array.Empty<Choice>();
+            float maximum = cached.Value;
             return new[] { new Choice("Heal to " + maximum.ToString("0.##", CultureInfo.InvariantCulture) + " HP", HealthIdentity(before, maximum),
                 target => health == target.GetComponent<Health>() && health.CurrentHealth == before && health.MaxHealth == maximum &&
                     SetPositiveHealth(health, maximum),
@@ -179,6 +182,19 @@ namespace UnityConsole.Reforged.Deadfire
                 return false;
             WriteHealthValue.Invoke(health, new object[] { value });
             return health.CurrentHealth == value;
+        }
+
+        // Use the post-revival or post-cleanse maximum. Healing never spends an existing surplus.
+        // The separate exact setter remains available for conditional Undo.
+        internal static bool TopUpHealth(Health health)
+        {
+            if (health == null || health.IsDeadOrUnconscious)
+                return false;
+            float maximum = health.MaxHealth;
+            float current = health.CurrentHealth;
+            if (!(maximum > 0f && current > 0f) || float.IsInfinity(maximum) || float.IsInfinity(current))
+                return false;
+            return current >= maximum || SetPositiveHealth(health, maximum);
         }
 
         private static bool CanWake(CharacterStatsMutable character)
@@ -196,7 +212,7 @@ namespace UnityConsole.Reforged.Deadfire
             if (!CanWake(character))
                 return false;
             health.Revive(character.gameObject);
-            return SetPositiveHealth(health, health.MaxHealth);
+            return TopUpHealth(health);
         }
 
         private static bool Clearable(StatusEffectInstance effect)
@@ -249,7 +265,7 @@ namespace UnityConsole.Reforged.Deadfire
             return effects.Length == 0 ? Array.Empty<Choice>() :
                 new[] { new Choice("Clear effects and heal", string.Join("/", effects.Select(effect => effect.GetUniqueID())),
                     target => RemoveCurrentEffects(target, effects) &&
-                        SetPositiveHealth(target.GetComponent<Health>(), target.GetComponent<Health>().MaxHealth)) };
+                        TopUpHealth(target.GetComponent<Health>())) };
         }
 
         private static bool RemoveCurrentEffects(CharacterStatsMutable character, StatusEffectInstance[] effects)
@@ -274,13 +290,26 @@ namespace UnityConsole.Reforged.Deadfire
             return false;
         }
 
+        private static int MissingResource(AccruedResourceTrait trait)
+        {
+            int maximum = trait.GetResourceMax().Value;
+            // FocusTrait.ValidateFocus clamps out-of-combat Focus to its fractional
+            // starting value. Test and refill against that same native ceiling.
+            if (trait is FocusTrait focus && !GameState.InCombat && focus.FocusTraitData != null)
+            {
+                float starting = maximum * focus.FocusTraitData.StartingFocusRatio;
+                return Mathf.CeilToInt(Mathf.Max(0f, starting - focus.Focus));
+            }
+            return maximum - trait.GetResource().Value;
+        }
+
         private static bool ResourcesSpent(CharacterStatsMutable character) =>
             character.EmpowerPoints.Value < character.MaxEmpowerPoints.Value ||
             character.EmpowerPointsForEncounter.Value <
                 System.Math.Min(character.MaxEmpowerPoints.Value, character.MaxEmpowerPointsPerEncounter.Value) ||
             character.GetClasses().Any(playerClass => character.GetPowerPointsUsed(playerClass) > 0) ||
             HasSpentSpellCasts(character) || character.RecoveryTimer > 0f || character.CurrentGrimoireCooldown > 0f ||
-            Traits(character).Any(trait => trait.GetResource().Value < trait.GetResourceMax().Value);
+            Traits(character).Any(trait => MissingResource(trait) > 0);
 
         private static string ResourceSummary(CharacterStatsMutable character) =>
             ResourcesSpent(character) ? "Resources or cooldowns can be restored" : "Resources ready";
@@ -300,7 +329,7 @@ namespace UnityConsole.Reforged.Deadfire
             character.CurrentGrimoireCooldown = 0f;
             foreach (AccruedResourceTrait trait in Traits(character))
             {
-                int missing = trait.GetResourceMax().Value - trait.GetResource().Value;
+                int missing = MissingResource(trait);
                 if (missing > 0)
                     trait.RestoreResource(new OnyxInt(missing));
             }
@@ -335,7 +364,7 @@ namespace UnityConsole.Reforged.Deadfire
                 if (CanWake(member) && !WakeMember(member))
                     return false;
                 if (!IsConscious(member) || !RemoveCurrentEffects(member, ReadEffects(member.StatusEffectManager)) ||
-                    !SetPositiveHealth(member.GetComponent<Health>(), member.GetComponent<Health>().MaxHealth) || !RestoreResources(member))
+                    !TopUpHealth(member.GetComponent<Health>()) || !RestoreResources(member))
                     return false;
             }
             return true;

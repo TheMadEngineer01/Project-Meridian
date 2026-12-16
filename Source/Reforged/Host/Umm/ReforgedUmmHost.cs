@@ -29,11 +29,43 @@ namespace UnityConsole.Reforged.Host
         {
             if (entry == null || string.IsNullOrWhiteSpace(entry.Path))
                 return false;
+#if REFORGED_COEXISTENCE
+            // The bridge owns the manager startup. This entry reports the existing host
+            // and must never acquire another lease, window, patch set or input gate.
+            string active = AppDomain.CurrentDomain.GetData(ReforgedRuntime.LeaseKey) as string;
+            if (string.IsNullOrEmpty(active) || !BridgeMatches(active))
+            {
+                entry.Logger.Error("The coexistence package requires the matching BepInEx bridge and host.");
+                return false;
+            }
+            entry.OnToggle = (mod, enabled) =>
+            {
+                if (enabled && !BridgeMatches(active))
+                    return false;
+                mod.Logger.Log((enabled ? "REFORGED_UMM_DELEGATED" : "REFORGED_UMM_STATUS_OFF") +
+                    " host=BepInEx owner_activation=" + active);
+                return true;
+            };
+            entry.OnGUI = mod => GUILayout.Label(BridgeMatches(active)
+                ? "Unity Console: Reforged 2.0.0  ·  BepInEx  ·  Ctrl+F8"
+                : "Unity Console: Reforged  ·  BepInEx  ✕");
+            return true;
+#else
             var adapter = new Adapter(entry);
             entry.OnToggle = adapter.Toggle;
             entry.OnUnload = adapter.Unload;
             return true;
+#endif
         }
+
+#if REFORGED_COEXISTENCE
+        private static bool BridgeMatches(string lease)
+        {
+            AppDomain domain = AppDomain.CurrentDomain;
+            return string.Equals(domain.GetData(ReforgedRuntime.LeaseKey) as string, lease, StringComparison.Ordinal) &&
+                string.Equals(domain.GetData(ReforgedRuntime.LeaseKey + ".ummbridge") as string, lease, StringComparison.Ordinal);
+        }
+#endif
 
         private sealed class Adapter
         {
@@ -103,7 +135,16 @@ namespace UnityConsole.Reforged.Host
 
             private bool CanDisable()
             {
-                if (Runtime?.OwnsLease != true || DeadfireCharacter.RangerAllocationStatus == null)
+                if (Runtime?.OwnsLease != true)
+                    return true;
+                if (Game.GameState.IsLoading || Game.GameState.IsInSceneTransition ||
+                    (Game.PartyManager.Instance != null &&
+                     Game.PartyManager.Instance.GetNumActivePrimaryPartyMembers() > DeadfireExpandedParty.NativeLimit))
+                {
+                    entry.Logger.Warning("Wait for loading to finish and bench extra companions before disabling Reforged.");
+                    return false;
+                }
+                if (DeadfireCharacter.RangerAllocationStatus == null)
                     return true;
                 entry.Logger.Warning("Finish Ranger retraining or restore its checkpoint before disabling Reforged.");
                 return false;

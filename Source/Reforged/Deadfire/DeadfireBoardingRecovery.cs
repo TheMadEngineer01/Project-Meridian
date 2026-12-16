@@ -264,8 +264,20 @@ namespace UnityConsole.Reforged.Deadfire
             if (((actor.Afflictions.Length != 0 || actor.Wounds.Length != 0) && !ClearCombatEffects(context, actor, true)) ||
                 !TryFindActor(context, actor, out Actor recovered) || recovered.Fallen || recovered.Current <= 0f)
                 return false;
-            if (recovered.Current < recovered.Maximum)
-                SetHealth(recovered, recovered.Maximum);
+            return FinishRestore(recovered);
+        }
+
+        private static bool FinishRestore(Actor recovered)
+        {
+            // Use the actor reacquired after native effects settle. A surplus requires no edit.
+            if (recovered == null || recovered.Health == null || recovered.Health.IsDeadOrUnconscious ||
+                !Finite(recovered.Current) || recovered.Current <= 0f || !Finite(recovered.Maximum) ||
+                recovered.Maximum < 1f || recovered.Health.CurrentHealth != recovered.Current ||
+                recovered.Health.MaxHealth != recovered.Maximum)
+                return false;
+            if (recovered.Current >= recovered.Maximum)
+                return true;
+            SetHealth(recovered, recovered.Maximum);
             return recovered.Health.CurrentHealth.Equals(recovered.Maximum);
         }
 

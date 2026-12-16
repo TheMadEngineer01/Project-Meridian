@@ -154,6 +154,34 @@ namespace UnityConsole.Reforged.Deadfire
             return true;
         }
 
+        internal static bool TryPreviewRemoval(Guid itemId, Guid recipeId, out DeadfireEnchantmentPreview preview, out string error)
+        {
+            preview = null;
+            if (!TryReadState(itemId, out State before, out error))
+                return false;
+            Branch branch = GetCatalog()[before.Target.Item.ItemData.ID].Find(b => b.Recipe.ID == recipeId);
+            if (branch == null || !PlanRemoval(before, branch, out Plan plan, out error))
+                return false;
+            preview = new DeadfireEnchantmentPreview(plan, "Remove this upgrade without a refund. Save first. Undo requires the same item state.");
+            return true;
+        }
+
+        private static bool PlanRemoval(State state, Branch branch, out Plan plan, out string error)
+        {
+            plan = null;
+            var family = GetCatalog()[state.Target.Item.ItemData.ID];
+            var mod = state.Mods.FirstOrDefault(m => m.ItemModData.ID == branch.Result.ID);
+            // Keep one compatible branch so the consumed base modifier remains accounted for.
+            var sibling = family.FirstOrDefault(b => IsCompatible(branch, b) && HasModifier(state, b.Result.ID));
+            if (mod == null || mod.Abilities.Count != 0 || sibling == null ||
+                family.Any(b => HasModifier(state, b.Result.ID) && (b.Recipe.PrerequisiteItemModID == branch.Result.ID ||
+                    b.Conditions.Any(c => !c.Absent && c.ModifierId == branch.Result.ID))))
+                return Refuse("Removal requires an independent paired upgrade with a compatible branch remaining.", out error);
+            plan = new Plan(state, branch, null, Array.Empty<ItemModGameData>(), new[] { mod }, new[] { sibling.Result });
+            error = null;
+            return true;
+        }
+
         internal static bool TryApply(DeadfireEnchantmentPreview preview, out DeadfireEnchantmentUndo undo,
             out string error)
         {
@@ -163,7 +191,10 @@ namespace UnityConsole.Reforged.Deadfire
             Plan plan = preview.Change;
             if (!TryReadState(plan.Before.Target.Item.GetUniqueID(), out State current, out error))
                 return false;
-            if (!plan.Before.Matches(current) || !CanPlan(current, plan.First, plan.Second, out Plan refreshed, out _))
+            Plan refreshed;
+            if (!plan.Before.Matches(current) || !(plan.Additions.Length == 0
+                ? PlanRemoval(current, plan.First, out refreshed, out _)
+                : CanPlan(current, plan.First, plan.Second, out refreshed, out _)))
                 return Refuse("The item or its enchantments changed. Preview the change again.", out error);
 
             var created = new List<ItemMod>();
@@ -239,10 +270,21 @@ namespace UnityConsole.Reforged.Deadfire
                     return Refuse("The selected branch is already applied or this choice already has two branches.", out error);
                 if (installed.Length == 1)
                     second = installed[0];
-                if (second != null ? !IsCompatible(first, second) : !alternatives.Any(branch => IsCompatible(first, branch)))
+                if (second != null ? !IsCompatible(first, second) : !SupportsModifier(first.Result) ||
+                    (first.Removal != null && !SupportsModifier(first.Removal)))
                     return Refuse("These branches use incompatible or unsupported native effects.", out error);
             }
 
+            // Native status handling can coalesce matching effects across different recipe families.
+            foreach (Branch candidate in new[] { first, second })
+            {
+                if (candidate == null || HasModifier(state, candidate.Result.ID))
+                    continue;
+                var effects = new HashSet<Guid>(Effects(candidate.Result).Select(effect => effect.ID));
+                if (state.Mods.Any(mod => mod.ItemModData.ID != candidate.Removal?.ID &&
+                    Effects(mod.ItemModData).Any(effect => effects.Contains(effect.ID))))
+                    return Refuse("Another modifier already supplies one of these effects.", out error);
+            }
             var additions = new List<ItemModGameData>();
             var removals = new List<ItemMod>();
             var retained = new List<ItemModGameData>();
@@ -524,9 +566,8 @@ namespace UnityConsole.Reforged.Deadfire
             catalog = new Dictionary<Guid, List<Branch>>();
             foreach (KeyValuePair<Guid, List<Branch>> entry in grouped)
             {
-                List<Branch> alternatives = entry.Value.Where(branch => entry.Value.Any(other => AreAlternatives(branch, other))).ToList();
-                if (alternatives.Count > 1)
-                    catalog.Add(entry.Key, alternatives);
+                if (entry.Value.Any(branch => SupportsModifier(branch.Result)))
+                    catalog.Add(entry.Key, entry.Value);
             }
             return catalog;
         }

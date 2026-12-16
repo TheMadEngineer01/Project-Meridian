@@ -1,18 +1,25 @@
-# Unity Console: Reforged
+# Unity Console: Reforged 2.0.0
+
+Maintained by **The Mad Engineer** for Windows x64.
 
 Unity Console: Reforged is a single-player mod for Pillars of Eternity II: Deadfire. Its in-game overlay provides character and party edits, item and equipment management, ship and crew controls, named travel entrances, and quest and dialogue tools. Gameplay changes use previews and offer Undo or native save checkpoints where applicable.
 
-**v1.0.0 is the initial public release.** It ships the exact runtime and loader metadata qualified under the internal v0.1.0 designation. BepInEx and Unity Mod Manager therefore report Reforged as `0.1.0`. The [release version notes](Release-Version.md) explain the remaining version displays.
+Open Reforged with **Ctrl+F8** or press both controller stick buttons together. Select **Toolkit** to resize the window, choose a language, search for abilities and item sources, or adjust gameplay rules.
 
-Use the release asset for your loader setup. The Windows x64 builds tested were GOG 5.1.0.266636 and Steam 5.1.0.266523. The supported loaders are BepInEx 5.4.23.6 and Unity Mod Manager 0.33.4 DoorstopProxy, alone or in the documented coexistence configuration.
+**Before expanding your party**, make a separate save with five or fewer primary characters. The experimental limit is 14 primaries. Ranger animals occupy separate slots. Choose 13 primaries with Maia and Ishiza for a total of 14 actors.
 
+**Banter Booster** increases the chance of an eligible ambient exchange. **All Companion Comments** lets qualifying speakers take turns in supported conversations. Both options start off and respect the game's story conditions.
+
+Use one installation package for Windows x64. Check [compatibility](Compatibility.md) for the two build numbers and loader configurations. Install your loader separately.
+
+- [Choosing a download](Release-Version.md)
 - [Installation, migration, and removal](Installation.md)
 - [Using both loaders](Coexistence.md)
 - [Controls and save recovery](User-Guide.md)
 - [Compatibility and known limitations](Compatibility.md)
-- [v1.0.0 release notes](CHANGELOG.md)
+- [2.0.0 release notes](CHANGELOG.md)
 - [Reproducing the release build](Building.md)
 
-The repository contains the Reforged source and its declarative MSBuild project. Provide your own installed Deadfire assemblies and the documented loader references. Installers and game assets are supplied through their respective sources.
+The repository contains the Reforged source and its declarative MSBuild project. Provide your own installed Deadfire assemblies and the documented loader references. The game and mod loaders are separate downloads.
 
-TheHologram created the original Unity Console. Shadowglaze uploaded its Deadfire release. Reforged is a separate modernization. Reforged contributions use BSD 3-Clause and the historical notices retain their original terms. [License](LICENSE) · [Credits and notices](NOTICE.md)
+TheHologram created the original Unity Console. shadowglaze uploaded its Deadfire release. Reforged is a separate modernization. Reforged contributions use BSD 3-Clause and the historical notices retain their original terms. [License](LICENSE) · [Credits and notices](NOTICE.md)

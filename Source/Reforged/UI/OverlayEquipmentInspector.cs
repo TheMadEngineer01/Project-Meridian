@@ -457,7 +457,7 @@ namespace UnityConsole.Reforged.UI
             GUI.enabled = previous && enabled;
             try
             {
-                if (GUI.Button(rect, label, buttonStyle))
+                if (GUI.Button(rect, LocalAction(label), buttonStyle))
                     ActivateEquipmentInspector(control);
             }
             finally { GUI.enabled = previous; }

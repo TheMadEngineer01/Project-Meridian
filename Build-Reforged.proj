@@ -101,6 +101,12 @@
     </PropertyGroup>
     <ItemGroup Condition="'$(Loader)' != 'UmmBridge'">
       <!-- The order is part of the deterministic release compiler input. -->
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\Expanded*.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\Toolkit*.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\UI\OverlayExpanded*.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\UI\OverlayToolkit*.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\UI\OverlayLocaliz*.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\UI\OverlayAppearance*.cs"/>
       <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireAchievements.cs"/>
       <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireAuthoredRoutes.cs"/>
       <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireBoardingRecovery.cs"/>
@@ -164,8 +170,11 @@
       <_SharedSource Include="$(_SourceRoot)\UI\OverlayWindow.cs"/>
     </ItemGroup>
     <ItemGroup>
+      <_VariantSource Include="$(_SourceRoot)\Host\ReleaseAssemblyInfo.cs"/>
+      <_Languages Include="$(MSBuildProjectDirectory)\Languages\*.xml" Condition="'$(Loader)' == 'UmmDirect' or '$(Loader)' == 'BepInEx'"/>
       <_VariantSource Include="$(_SourceRoot)\Host\Umm\ReforgedUmmHost.cs" Condition="'$(Loader)' == 'UmmDirect' or '$(Loader)' == 'UmmCoexistence'"/>
       <_VariantSource Include="$(_SourceRoot)\Host\Umm\ReforgedUmmBridge.cs" Condition="'$(Loader)' == 'UmmBridge'"/>
+      <_Argument Include="/define:REFORGED_COEXISTENCE" Condition="'$(Loader)' == 'UmmCoexistence'"/>
       <_Argument Include="/nostdlib+;/target:library;/optimize+;/deterministic+;/langversion:7.3;/warnaserror+;/utf8output"/>
       <_Argument Include="&quot;/pathmap:$(MSBuildProjectDirectory)=/_/UnityConsoleReforged&quot;"/>
       <_Argument Include="&quot;/out:$(_Destination)\$(_Assembly)&quot;"/>
@@ -175,6 +184,7 @@
     <MakeDir Directories="$(_Destination)"/>
     <WriteLinesToFile File="$(_Response)" Lines="@(_Argument);@(_SharedSource->'&quot;%(FullPath)&quot;');@(_VariantSource->'&quot;%(FullPath)&quot;')" Overwrite="true" Encoding="UTF-8"/>
     <Exec Command="dotnet &quot;$(_Compiler)&quot; /noconfig @&quot;$(_Response)&quot;" />
+    <Copy SourceFiles="@(_Languages)" DestinationFolder="$(_Destination)\Languages" Condition="'@(_Languages)' != ''"/>
     <Copy SourceFiles="$(_Info)" DestinationFiles="$(_Destination)\Info.json"
           Condition="'$(Loader)' == 'UmmDirect' or '$(Loader)' == 'UmmCoexistence'"/>
     <GetFileHash Files="$(_Destination)\$(_Assembly)" Algorithm="SHA256">

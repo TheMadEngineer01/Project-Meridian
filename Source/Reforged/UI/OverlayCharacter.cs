@@ -60,6 +60,8 @@ namespace UnityConsole.Reforged.UI
         private bool CharacterReady => snapshot?.State == DeadfirePartyState.Ready && snapshot.Members.Count > 0;
         private bool CharacterEditorAvailable => CharacterReady || DeadfireCharacterCreation.Available;
         private bool CharacterPreviewOpen => characterPreview != null || characterRestorePreview || creationPreview != null;
+        private bool ShowCharacterValue => characterOriginal != null && (characterCreationMode ||
+            characterChoices.Count > 0 || !DeadfireCharacter.IsHealthField(SelectedCharacterField));
         private bool CharacterBusy => DeadfireCharacter.IsBusy || DeadfireTravel.IsBusy;
         private DeadfireCharacter.Field SelectedCharacterField => characterFieldIndex < characterFields.Count
             ? characterFields[characterFieldIndex] : null;
@@ -177,7 +179,7 @@ namespace UnityConsole.Reforged.UI
                 case CharacterControl.NextMember: return !characterCreationMode && CharacterReady && snapshot.Members.Count > 1;
                 case CharacterControl.PreviousField:
                 case CharacterControl.NextField: return (characterCreationMode ? creationFields.Count : characterFields.Count) > 1;
-                case CharacterControl.Value: return characterOriginal != null;
+                case CharacterControl.Value: return ShowCharacterValue;
                 case CharacterControl.Preview: return characterOriginal != null &&
                     (SelectedCharacterField?.Choices == null || characterChoices.Count > 0 || characterCreationMode);
                 case CharacterControl.PreviousChoice:
@@ -378,22 +380,29 @@ namespace UnityConsole.Reforged.UI
             float x = area.x + 14f, y = area.y + 12f, width = area.width - 28f;
             if (CharacterPreviewOpen)
             {
-                GUI.Label(new Rect(x, y, width, 28f), characterRestorePreview ? "Restore checkpoint" : "Review character edit", headingStyle);
+                GUI.Label(new Rect(x, y, width, 28f), characterRestorePreview ? L("character.restore.name", "Restore checkpoint") :
+                    L("character.review", "Review character edit"), headingStyle);
                 string detail = characterRestorePreview
-                    ? $"{characterCheckpoint.Label}\nReturn to {characterCheckpoint.MapName}. Restoring discards later progress."
+                    ? characterCheckpoint.Label + "\n" + L("character.restore.warning",
+                        "Return to {0}. Restoring discards later progress.", characterCheckpoint.MapName)
                     : creationPreview != null
-                        ? $"{creationPreview.Field.Name}\n{creationPreview.Before} → {creationPreview.After}\nDeadfire keeps the native draft open."
+                        ? $"{creationPreview.Field.Name}\n{creationPreview.Before} → {creationPreview.After}\n" +
+                            L("character.creation.draft", "Deadfire keeps the native draft open.")
                         : $"{characterPreview.CharacterName} · {characterPreview.Field.Name}\n{characterPreview.Before} → {characterPreview.After}\n" +
                             (characterPreview.Choice?.RequiresRangerCheckpoint == true
-                                ? "Canceling native retraining restores the checkpoint. Saving resumes after completion or restoration."
-                                : characterPreview.CanUndoDirect ? "Undo restores the previous live value." : "A separate save will preserve the previous state.");
-                GUI.Label(new Rect(x, y + 36f, width, 72f), detail, helpStyle);
-                DrawCharacterButton(new Rect(x, y + 118f, 90f, 28f), CharacterControl.Confirm, characterRestorePreview ? "Restore" : "Apply");
-                DrawCharacterButton(new Rect(x + 98f, y + 118f, 90f, 28f), CharacterControl.Cancel, "Cancel");
+                                ? L("character.ranger.warning", "Canceling native retraining restores the checkpoint. Saving resumes after completion or restoration.")
+                                : characterPreview.CanUndoDirect ? L("character.undo.warning", "Undo restores the previous live value.") :
+                                    L("character.save.warning", "A separate save will preserve the previous state."));
+                float detailHeight = DeadfireCharacter.IsHealthField(characterPreview?.Field)
+                    ? Mathf.Max(72f, Mathf.Ceil(helpStyle.CalcHeight(new GUIContent(detail), width))) : 72f;
+                GUI.Label(new Rect(x, y + 36f, width, detailHeight), detail, helpStyle);
+                DrawCharacterButton(new Rect(x, y + 46f + detailHeight, 90f, 28f), CharacterControl.Confirm, characterRestorePreview ? "Restore" : "Apply");
+                DrawCharacterButton(new Rect(x + 98f, y + 46f + detailHeight, 90f, 28f), CharacterControl.Cancel, "Cancel");
                 return;
             }
 
-            string name = characterCreationMode ? "Character creation points" : "Character unavailable";
+            string name = characterCreationMode ? L("character.creation.points", "Character creation points") :
+                L("character.unavailable", "Character unavailable");
             if (CharacterReady && snapshot.Members.Count > characterMemberIndex && snapshot.Members[characterMemberIndex].CharacterId == characterId)
                 name = snapshot.Members[characterMemberIndex].Name;
             if (!characterCreationMode)
@@ -409,7 +418,16 @@ namespace UnityConsole.Reforged.UI
             GUI.Label(new Rect(x + 70f, y + 41f, width - 70f, 28f), fieldName ?? string.Empty, bodyStyle);
             if (characterOriginal != null)
             {
-                GUI.Label(new Rect(x, y + 79f, width, 24f), "Current value   " + characterOriginal, mutedStyle);
+                string current = L("character.current", "Current value: {0}", characterOriginal);
+                bool healthField = !characterCreationMode && DeadfireCharacter.IsHealthField(SelectedCharacterField);
+                float currentHeight = healthField
+                    ? Mathf.Max(24f, Mathf.Ceil(partyDetailsStyle.CalcHeight(new GUIContent(current), width))) : 24f;
+                GUI.Label(new Rect(x, y + 79f, width, currentHeight), current, healthField ? partyDetailsStyle : mutedStyle);
+                if (ShowCharacterValue)
+                    y += currentHeight - 24f;
+            }
+            if (ShowCharacterValue)
+            {
                 float valueOffset = characterChoices.Count > 1 ? 70f : 0f;
                 if (valueOffset > 0f)
                 {
@@ -422,18 +440,21 @@ namespace UnityConsole.Reforged.UI
                 if (Event.current.type == EventType.MouseDown && valueArea.Contains(Event.current.mousePosition))
                     ActivateCharacter(CharacterControl.Value);
                 GUI.SetNextControlName(CharacterValueField);
-                characterValue = GUI.TextField(valueArea, characterValue, 96);
+                characterValue = GUI.TextField(valueArea, characterValue, 96, entryStyle);
                 if (focusingCharacterValue && GUI.GetNameOfFocusedControl() != CharacterValueField)
                     GUI.FocusControl(CharacterValueField);
                 if (!focusingCharacterValue && GUI.GetNameOfFocusedControl() == CharacterValueField)
                     GUIUtility.keyboardControl = 0;
-                DrawCharacterButton(new Rect(x, y + 149f, 131f, 28f), CharacterControl.Preview, "Preview Edit");
+                DrawCharacterButton(new Rect(x, y + 149f, 191f, 28f), CharacterControl.Preview,
+                    L("character.preview.name", "Preview Edit"));
             }
             if (characterCheckpoint != null)
-                DrawCharacterButton(new Rect(x, y + 187f, 168f, 28f), CharacterControl.Restore, "Restore checkpoint");
+                DrawCharacterButton(new Rect(x, y + 187f, 198f, 28f), CharacterControl.Restore,
+                    L("character.restore.name", "Restore checkpoint"));
             if ((characterCreationMode ? creationUndo != null : characterUndo != null))
-                DrawCharacterButton(new Rect(x + 176f, y + 187f, 120f, 28f), CharacterControl.Undo, "Undo live edit");
-            GUI.Label(new Rect(x, y + 227f, width, 55f), CharacterBusy ? "Deadfire is working…" :
+                DrawCharacterButton(new Rect(x + 206f, y + 187f, 177f, 28f), CharacterControl.Undo,
+                    L("character.undo.live", "Undo live edit"));
+            GUI.Label(new Rect(x, y + 227f, width, 55f), CharacterBusy ? L("character.busy", "Deadfire is working…") :
                 DeadfireCharacter.RangerAllocationStatus ?? characterStatus, helpStyle);
         }
 
@@ -449,7 +470,7 @@ namespace UnityConsole.Reforged.UI
             try
             {
                 GUI.enabled = previous && active;
-                clicked = GUI.Button(area, new GUIContent(label, CharacterTopics[(int)control].Description), buttonStyle);
+                clicked = GUI.Button(area, new GUIContent(LocalAction(label), CharacterTopics[(int)control].Description), buttonStyle);
             }
             finally { GUI.enabled = previous; }
             if (clicked)

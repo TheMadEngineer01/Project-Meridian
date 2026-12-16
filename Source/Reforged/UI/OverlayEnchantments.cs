@@ -224,13 +224,19 @@ namespace UnityConsole.Reforged.UI
                 : DeadfireEnchantments.TryPreview(item, branch, out preview, out enchantmentStatus);
             if (!ready)
                 return;
+            StageEnchantment(preview);
+        }
+
+        private void StageEnchantment(DeadfireEnchantmentPreview preview)
+        {
             var description = new List<string> { $"{preview.ItemName} · {preview.Location}" };
             if (preview.Additions.Count != 0)
-                description.Add("Add " + string.Join(", ", preview.Additions));
+                description.Add(L("enchant.preview.add", "Add {0}", string.Join(", ", preview.Additions)));
             if (preview.Removals.Count != 0)
-                description.Add("Replace " + string.Join(", ", preview.Removals));
+                description.Add(preview.Additions.Count == 0 ? L("enchant.preview.remove", "Remove {0}", string.Join(", ", preview.Removals)) :
+                    L("enchant.preview.replace", "Replace {0}", string.Join(", ", preview.Removals)));
             if (preview.RetainedBranches.Count != 0)
-                description.Add("Keep " + string.Join(", ", preview.RetainedBranches));
+                description.Add(L("enchant.preview.keep", "Keep {0}", string.Join(", ", preview.RetainedBranches)));
             if (!string.IsNullOrEmpty(preview.Notes))
                 description.Add(preview.Notes);
 
@@ -239,12 +245,12 @@ namespace UnityConsole.Reforged.UI
                 restore = null;
                 if (!DeadfireEnchantments.TryApply(preview, out DeadfireEnchantmentUndo undo, out message))
                     return false;
-                message = $"Enchanted {preview.ItemName}.";
+                message = L("enchant.applied", "Enchantment change applied to {0}.", preview.ItemName);
                 restore = (out string undoMessage) =>
                 {
                     if (!DeadfireEnchantments.TryUndo(undo, out undoMessage))
                         return false;
-                    undoMessage = $"Restored {preview.ItemName}'s prior enchantments.";
+                    undoMessage = L("enchant.restored", "Restored the prior enchantments on {0}.", preview.ItemName);
                     return true;
                 };
                 return true;
@@ -259,7 +265,7 @@ namespace UnityConsole.Reforged.UI
             if (!IsEnchantmentReady)
             {
                 GUI.Label(new Rect(area.x + 14f, area.y + 12f, area.width - 28f, 62f),
-                    "Load a game to edit enchantments.", helpStyle);
+                    L("enchant.load", "Load a game to edit enchantments."), helpStyle);
                 return;
             }
             if (inspectorOpen)
@@ -279,17 +285,17 @@ namespace UnityConsole.Reforged.UI
                 const float x = 10f;
                 if (enchantmentEdits.HasPreview)
                 {
-                    GUI.Label(new Rect(x, 7f, width, 30f), "Preview enchantments", headingStyle);
+                    GUI.Label(new Rect(x, 7f, width, 30f), L("enchant.preview", "Preview enchantments"), headingStyle);
                     GUI.Label(new Rect(x, 42f, width, descriptionHeight), enchantmentEdits.Description, helpStyle);
                     DrawEnchantmentButton(new Rect(x, 50f + descriptionHeight, 84f, 29f), EnchantmentControl.Apply, "Apply");
                     DrawEnchantmentButton(new Rect(x + 91f, 50f + descriptionHeight, 84f, 29f), EnchantmentControl.Cancel, "Cancel");
                     return;
                 }
-                GUI.Label(new Rect(x, 7f, width, 28f), "Enchantment branches", headingStyle);
+                GUI.Label(new Rect(x, 7f, width, 28f), L("enchant.branches", "Enchantment branches"), headingStyle);
                 DrawEnchantmentButton(new Rect(x, 37f, 31f, 27f), EnchantmentControl.PreviousItem, "‹");
                 DrawEnchantmentButton(new Rect(x + 36f, 37f, 31f, 27f), EnchantmentControl.NextItem, "›");
                 DeadfireEnchantmentItem item = SelectedEnchantmentItem;
-                string itemLabel = item == null ? "No eligible items" : $"{item.Name} · {item.Location}";
+                string itemLabel = item == null ? L("enchant.no-items", "No eligible items") : $"{item.Name} · {item.Location}";
                 GUI.Label(new Rect(x + 76f, 37f, width - 76f, 27f), itemLabel, bodyStyle);
                 if (item != null)
                     DrawEnchantmentSelection(x, width, item);
@@ -339,7 +345,7 @@ namespace UnityConsole.Reforged.UI
             try
             {
                 GUI.enabled = previous && active;
-                clicked = GUI.Button(rect, new GUIContent(label, EnchantmentTopics[(int)control].Description), buttonStyle);
+                clicked = GUI.Button(rect, new GUIContent(LocalAction(label), EnchantmentTopics[(int)control].Description), buttonStyle);
             }
             finally { GUI.enabled = previous; }
             if (clicked)

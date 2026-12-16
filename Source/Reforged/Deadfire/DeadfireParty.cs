@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Reflection;
 using Game;
 using Game.GameData;
 using Game.UI;
+using UnityConsole.Reforged.UI;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -27,13 +29,14 @@ namespace UnityConsole.Reforged.Deadfire
     internal sealed class DeadfirePartyMember
     {
         internal DeadfirePartyMember(Guid? characterId, string name, int? level, float? currentHitPoints,
-            float? maxHitPoints, bool isDead, bool isPlayer)
+            float? maxHitPoints, float? uninjuredHitPoints, bool isDead, bool isPlayer)
         {
             CharacterId = characterId;
             Name = name;
             Level = level;
             CurrentHitPoints = currentHitPoints;
             MaxHitPoints = maxHitPoints;
+            UninjuredHitPoints = uninjuredHitPoints;
             IsDead = isDead;
             IsPlayer = isPlayer;
         }
@@ -43,6 +46,8 @@ namespace UnityConsole.Reforged.Deadfire
         internal int? Level { get; }
         internal float? CurrentHitPoints { get; }
         internal float? MaxHitPoints { get; }
+        internal float? UninjuredHitPoints { get; }
+        internal string HealthText => DeadfireParty.FormatHealth(CurrentHitPoints, MaxHitPoints, UninjuredHitPoints);
         internal bool IsDead { get; }
         internal bool IsPlayer { get; }
     }
@@ -74,6 +79,8 @@ namespace UnityConsole.Reforged.Deadfire
             typeof(CharacterStatsMutable).GetField("m_initialized", PrivateInstance);
         private static readonly FieldInfo CachedMaxHealth =
             typeof(CharacterStats).GetField("m_cachedMaxHealth", PrivateInstance);
+        private static readonly FieldInfo CachedUninjuredHealth =
+            typeof(CharacterStats).GetField("m_cachedMaxHealthNoInjuries", PrivateInstance);
         private static readonly IReadOnlyList<DeadfirePartyMember> EmptyMembers = Array.Empty<DeadfirePartyMember>();
 
         // Invoke on Deadfire's Unity main thread.
@@ -147,15 +154,41 @@ namespace UnityConsole.Reforged.Deadfire
             int nativeLevel = stats != null ? stats.Level : 0;
             float? currentHitPoints = health != null ? Finite(health.CurrentHealth) : null;
 
-            // The public maximum-health getter may refresh character caches and add a status component.
-            float? maxHitPoints = stats != null && CachedMaxHealth?.GetValue(stats) is float cached && cached > 0f
-                ? Finite(cached)
-                : null;
-
             return new DeadfirePartyMember(nativeId != Guid.Empty ? (Guid?)nativeId : null,
-                ReadName(stats), nativeLevel > 0 ? (int?)nativeLevel : null, currentHitPoints, maxHitPoints,
+                ReadName(stats), nativeLevel > 0 ? (int?)nativeLevel : null, currentHitPoints,
+                EffectiveHealthCap(stats), UninjuredHealthCap(stats),
                 health != null && health.IsDead, player != null && player.gameObject == member.gameObject);
         }
+
+        // Reading the public getters can repopulate a cache and even add a status component.
+        // A missing or invalidated cache is unknown until Deadfire refreshes it.
+        private static float? ReadCap(CharacterStats stats, FieldInfo field) =>
+            stats != null && field?.GetValue(stats) is float value && value > 0f ? Finite(value) : null;
+
+        internal static float? EffectiveHealthCap(CharacterStats stats) => ReadCap(stats, CachedMaxHealth);
+        internal static float? UninjuredHealthCap(CharacterStats stats) => ReadCap(stats, CachedUninjuredHealth);
+
+        internal static string FormatHealth(float? current, float? maximum, float? uninjured)
+        {
+            if (!current.HasValue || !Finite(current.Value).HasValue)
+                return OverlayLocalization.Text("party.hit-points-unavailable", "HP unavailable");
+
+            string points = FormatPoints(current.Value);
+            if (!(maximum > 0f) || float.IsInfinity(maximum.Value))
+                return OverlayLocalization.Text("party.hit-points-current", "{0} HP · max —", points);
+
+            float cap = maximum.Value;
+            string text = OverlayLocalization.Text("party.hit-points", "{0} HP · max {1}", points, FormatPoints(cap));
+            // Over-cap health can persist in a native save. Never clamp the displayed value or infer the cause.
+            if (current.Value > cap)
+                text += " · " + OverlayLocalization.Text("party.hit-points-excess", "+{0} over max", FormatPoints(current.Value - cap));
+            if (uninjured > 0f && !float.IsInfinity(uninjured.Value) && uninjured.Value != cap)
+                text += " · " + OverlayLocalization.Text("party.hit-points-uninjured", "uninjured {0}", FormatPoints(uninjured.Value));
+            return text;
+        }
+
+        private static string FormatPoints(float value) =>
+            value.ToString(value > 0f && value < 0.05f ? "G3" : "0.#", CultureInfo.CurrentCulture);
 
         private static string ReadName(CharacterStats stats)
         {

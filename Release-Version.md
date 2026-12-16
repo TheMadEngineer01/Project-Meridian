@@ -1,12 +1,20 @@
-# Release version
+# Unity Console: Reforged 2.0.0
 
-**v1.0.0** is the initial public distribution of Unity Console: Reforged. Its runtime binaries and loader metadata are byte-for-byte the same as the configuration qualified under the internal **v0.1.0** designation. The v1.0.0 designation applies to the download, release notes, and publication tag. The distribution introduces no gameplay changes.
+Maintained by **The Mad Engineer** for Pillars of Eternity II: Deadfire.
 
-| Where you look | Expected version or title |
+Open the overlay with **Ctrl+F8** or both controller stick buttons. Adjust window size and language from the main menu. Load a copied save to try the party, exploration, combat and conversation options.
+
+## Choosing a download
+
+| File ending | Choose it when |
 | --- | --- |
-| Download filename, GitHub release, or Nexus Mods version | `1.0.0` |
-| Reforged entry in Unity Mod Manager or Reforged and bridge versions in BepInEx | `0.1.0` |
-| Managed assembly version and Windows file and product versions of the Reforged DLLs | `0.0.0.0` |
-| In-game panel | **Unity Console: Reforged**, without a version number |
+| BepInEx.zip | BepInEx alone starts the game. |
+| UMM.zip | Unity Mod Manager alone starts the game using DoorstopProxy. |
+| Coexistence.zip | Both managers are installed. Follow [the loader order guide](Coexistence.md). |
+| Source.zip | You want the C# code, XML packs, notices and build recipe. |
 
-Use the published SHA-256 to verify your download and the release archive manifest to verify an installed file. The loader version shown after installation is expected. [Installation](Installation.md) · [Compatibility](Compatibility.md)
+Install a single package and keep its language files with the host. The loader and overlay display **2.0.0**. The assembly and file versions are **2.0.0.0**.
+
+**Protect your save.** Keep a separate manual save with five or fewer primary characters. Expanded parties need Reforged to restore everyone. Before removing the mod, bench extra companions, save to a new slot and confirm that the save reloads.
+
+[Release notes](CHANGELOG.md) · [Installation](Installation.md) · [Controls and recovery](User-Guide.md) · [Compatibility](Compatibility.md) · [Credits and licensing](NOTICE.md)

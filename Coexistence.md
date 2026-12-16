@@ -22,8 +22,10 @@ These steps use BepInEx 5.4.23.6 for native startup, the Unity Mod Manager 0.33.
 3. Copy the archive's `BepInEx/plugins` and `Mods/UnityConsoleReforged` payloads into their matching locations. Copy `BepInEx/config/unityconsole.reforged.ummbridge.enabled` last.
 4. Launch Deadfire. Press **Ctrl+F8** or both controller stick buttons, and confirm that one Reforged window opens. Relaunch once to verify the setup. Each additional UMM mod has its own compatibility with the shared HarmonyX.
 
+In the combined package, the Reforged row in UMM reports the BepInEx host. Its toggle controls that manager entry. The overlay runs under BepInEx. To turn the mod off completely, follow the rollback guidance below with Deadfire closed. If the manager reports a failed activation, verify the bridge, opt-in file and matching 2.0.0 package before loading a save.
+
 If you rerun the loader installer for this game, verify the native proxy and Harmony files again before launching it. A loader update can replace files used by this setup.
 
 ## Return to a single loader
 
-Close the game and remove the Reforged bridge opt-in file first. Remove the coexistence Reforged binaries and `Mods/UnityConsoleReforged`. Restore the chosen loader's backed-up Doorstop files and, for UMM Direct, the manager's backed-up `0Harmony.dll`. Use **Compatibility.md** to pick the supported single-loader archive for your game build. Preserve unrelated mods and save files.
+Follow [the rollback precautions](Installation.md), then close the game and remove the Reforged bridge opt-in file. Remove the Reforged language files, coexistence Reforged binaries and `Mods/UnityConsoleReforged`. Restore the chosen loader's backed-up Doorstop files and, for UMM Direct, the manager's backed-up `0Harmony.dll`. Use **Compatibility.md** to pick the supported single-loader archive for your game build. Preserve unrelated mods and save files.

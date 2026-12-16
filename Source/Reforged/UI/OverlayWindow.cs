@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using UnityConsole.Reforged.Deadfire;
 using UnityEngine;
 
@@ -9,17 +8,23 @@ namespace UnityConsole.Reforged.UI
 
     public sealed partial class OverlayWindow : MonoBehaviour
     {
-        private enum Control { Overview, Party, Inventory, Ship, Enchantments, Travel, Story, Opacity, MoveWindow, Close }
+        private enum Control { Overview, Party, Inventory, Ship, Enchantments, Travel, Story, Toolkit, Opacity, MoveWindow, Close }
 
         private sealed class HelpTopic
         {
-            internal readonly string Key, Name, Description;
+            internal readonly string Key;
+            private readonly string nameKey, helpKey;
+            private readonly string englishName, englishDescription;
+            internal string Name => LocalAction(L(nameKey, englishName));
+            internal string Description => L(helpKey, englishDescription);
 
             internal HelpTopic(string key, string name, string description)
             {
                 Key = key;
-                Name = name;
-                Description = description;
+                nameKey = key + ".name";
+                helpKey = key + ".help";
+                englishName = name;
+                englishDescription = description;
             }
         }
 
@@ -32,6 +37,7 @@ namespace UnityConsole.Reforged.UI
             new HelpTopic("overlay.enchantments", "Enchantments", "Inspect compatible enchantment branches and preview adding them to a specific owned item."),
             new HelpTopic("overlay.travel", "Travel", "Choose a destination and exact entrance. Reforged creates a separate save checkpoint before travel."),
             new HelpTopic("overlay.story", "Story", "Inspect game variables, preview edits, and restore their pre-change checkpoints."),
+            new HelpTopic("overlay.toolkit", "Toolkit", "Change Reforged preferences and use the additional gameplay tools."),
             new HelpTopic("overlay.opacity", "Window Opacity", "Drag the slider, or select it and use Left and Right to adjust transparency. Reforged remembers the setting."),
             new HelpTopic("overlay.move", "Move Window", "Use the arrow keys or D-pad to reposition this window. Confirm or go back to finish. Reforged remembers the new position."),
             new HelpTopic("overlay.close", "Close", "Closes Reforged and returns control to Deadfire.")
@@ -66,7 +72,13 @@ namespace UnityConsole.Reforged.UI
         private Vector2 dragOffset;
         private Vector3 lastPointer;
         private DeadfirePartySnapshot snapshot;
-        private GUIStyle titleStyle, headingStyle, bodyStyle, mutedStyle, helpStyle, buttonStyle, windowStyle;
+        private DeadfirePartySnapshot measuredParty;
+        private string measuredPartyLocale;
+        private float measuredPartyWidth, measuredPartyHeight;
+        private GUIContent[] partyDetails = Array.Empty<GUIContent>();
+        private float[] partyRowHeights = Array.Empty<float>();
+        private GUIStyle partyDetailsStyle;
+        private GUIStyle titleStyle, headingStyle, bodyStyle, mutedStyle, helpStyle, buttonStyle, windowStyle, entryStyle;
 
         public bool IsOpen { get; private set; }
         public bool IsMoving { get { return moving || dragging; } }
@@ -111,6 +123,9 @@ namespace UnityConsole.Reforged.UI
                 if (!moving && !adjustingOpacity && section == Control.Story && (!pointerHelp || !hovered.HasValue) &&
                     StoryHelp != null)
                     return StoryHelp;
+                if (!moving && !adjustingOpacity && section == Control.Toolkit && toolTip != null &&
+                    (!pointerHelp || !hovered.HasValue))
+                    return toolTip;
                 Control control = moving ? Control.MoveWindow : adjustingOpacity ? Control.Opacity :
                     pointerHelp && hovered.HasValue ? hovered.Value : focused;
                 return Topics[(int)control];
@@ -137,6 +152,7 @@ namespace UnityConsole.Reforged.UI
                 ? 1f
                 : Mathf.Clamp(initialOpacity, MinimumOpacity, 1f);
             savedPosition = initialPosition;
+            LoadAppearance();
             initialized = true;
         }
 
@@ -179,19 +195,22 @@ namespace UnityConsole.Reforged.UI
             IsOpen = false;
             moving = false;
             dragging = false;
+            resizing = false;
             adjustingOpacity = false;
             hovered = null;
-            snapshot = null;
+            snapshot = measuredParty = null;
             ExitCharacterControls();
             ResetInventorySelection();
             ExitShipControls();
             ExitEnchantmentControls();
             ExitTravelControls();
             ExitStoryControls();
+            if (section == Control.Toolkit) OpenTool(Tool.Home);
             try
             {
                 SavePosition();
                 SaveOpacity();
+                SaveAppearance();
             }
             finally { setGameplayBlocked(false); }
         }
@@ -223,6 +242,8 @@ namespace UnityConsole.Reforged.UI
                 return;
             if (section == Control.Story && NavigateStory(direction))
                 return;
+            if (section == Control.Toolkit && NavigateToolkit(direction))
+                return;
 
             switch (direction)
             {
@@ -234,11 +255,11 @@ namespace UnityConsole.Reforged.UI
                     break;
                 case OverlayNavigation.Left:
                 case OverlayNavigation.PreviousCategory:
-                    Activate(section == Control.Overview ? Control.Story : section - 1);
+                    Activate(section == Control.Overview ? Control.Toolkit : section - 1);
                     break;
                 case OverlayNavigation.Right:
                 case OverlayNavigation.NextCategory:
-                    Activate(section == Control.Story ? Control.Overview : section + 1);
+                    Activate(section == Control.Toolkit ? Control.Overview : section + 1);
                     break;
                 case OverlayNavigation.Accept:
                     Activate(focused);
@@ -256,6 +277,8 @@ namespace UnityConsole.Reforged.UI
 
         private void Update()
         {
+            if (initialized)
+                RefreshLanguage();
             if (!IsOpen)
                 return;
             if (!CanShow(DeadfireParty.ReadState()))
@@ -325,6 +348,10 @@ namespace UnityConsole.Reforged.UI
             switch (control)
             {
                 case Control.Overview:
+                case Control.Toolkit:
+                    OpenTool(Tool.Home);
+                    section = control;
+                    break;
                 case Control.Party:
                     section = control;
                     partyScroll = Vector2.zero;
@@ -372,8 +399,12 @@ namespace UnityConsole.Reforged.UI
 
         private void SetScreenBounds()
         {
-            float width = Mathf.Min(710f, Screen.width - 2f * Edge);
-            float height = Mathf.Min(486f, Screen.height - 2f * Edge);
+            float availableWidth = Mathf.Max(1f, Screen.width - 2f * Edge);
+            float availableHeight = Mathf.Max(1f, Screen.height - 2f * Edge);
+            effectiveScale = Mathf.Min(interfaceScale,
+                Mathf.Min(availableWidth / MinimumWindowWidth, availableHeight / MinimumWindowHeight));
+            float width = Mathf.Min(requestedWidth * effectiveScale, availableWidth);
+            float height = Mathf.Min(requestedHeight * effectiveScale, availableHeight);
             Vector2 origin = savedPosition;
             if (float.IsNaN(origin.x) || float.IsNaN(origin.y) || float.IsInfinity(origin.x) || float.IsInfinity(origin.y))
                 origin = new Vector2((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f);
@@ -444,6 +475,11 @@ namespace UnityConsole.Reforged.UI
         {
             if (!Application.isFocused)
             {
+                if (resizing)
+                {
+                    resizing = false;
+                    SaveAppearance();
+                }
                 if (dragging)
                 {
                     dragging = false;
@@ -454,7 +490,10 @@ namespace UnityConsole.Reforged.UI
 
             Vector3 raw = Input.mousePosition;
             var pointer = new Vector2(raw.x, Screen.height - raw.y);
-            var header = new Rect(bounds.x + 1f, bounds.y + 1f, bounds.width - 61f, 47f);
+            if (UpdateResize(pointer))
+                return;
+            var header = new Rect(bounds.x + effectiveScale, bounds.y + effectiveScale,
+                bounds.width - 61f * effectiveScale, 47f * effectiveScale);
             if (!moving && Input.GetMouseButtonDown(0) && header.Contains(pointer))
             {
                 dragOffset = pointer - bounds.position;
@@ -498,12 +537,23 @@ namespace UnityConsole.Reforged.UI
                 if ((input == EventType.KeyDown || input == EventType.KeyUp) && IsNavigationKey(Event.current.keyCode) &&
                     !InventoryUsesTextNavigation(Event.current.keyCode) && !StoryUsesTextNavigation(Event.current.keyCode) &&
                     !(focusingCharacterValue && (Event.current.keyCode == KeyCode.LeftArrow || Event.current.keyCode == KeyCode.RightArrow)) &&
-                    !TravelUsesTextNavigation(Event.current.keyCode))
+                    !TravelUsesTextNavigation(Event.current.keyCode) && !EditingToolkit)
                     Event.current.Use();
                 Color previousColor = GUI.color;
+                Matrix4x4 previousMatrix = GUI.matrix;
                 GUI.color = new Color(previousColor.r, previousColor.g, previousColor.b, previousColor.a * opacity);
-                try { GUI.Window(WindowId, bounds, DrawWindow, GUIContent.none, windowStyle); }
-                finally { GUI.color = previousColor; }
+                GUI.matrix = previousMatrix * Matrix4x4.Scale(new Vector3(effectiveScale, effectiveScale, 1f));
+                try
+                {
+                    var logicalBounds = new Rect(bounds.x / effectiveScale, bounds.y / effectiveScale,
+                        bounds.width / effectiveScale, bounds.height / effectiveScale);
+                    GUI.Window(WindowId, logicalBounds, DrawWindow, GUIContent.none, windowStyle);
+                }
+                finally
+                {
+                    GUI.color = previousColor;
+                    GUI.matrix = previousMatrix;
+                }
             }
             finally { GUI.depth = previousDepth; }
         }
@@ -519,16 +569,18 @@ namespace UnityConsole.Reforged.UI
             Rect rect = LauncherBounds;
             Fill(rect, Surface);
             Fill(new Rect(rect.x, rect.y, 3f, rect.height), Accent);
-            if (GUI.Button(rect, new GUIContent("Open Reforged", "Open Unity Console: Reforged"), buttonStyle))
+            if (GUI.Button(rect, new GUIContent(L("overlay.launch", "Open Reforged"),
+                L("overlay.launch.help", "Open Unity Console: Reforged")), buttonStyle))
                 requestLaunch();
         }
 
         private void DrawWindow(int id)
         {
-            float width = bounds.width;
-            float height = bounds.height;
+            float width = bounds.width / effectiveScale;
+            float height = bounds.height / effectiveScale;
             float navWidth = Mathf.Clamp(width * 0.25f, 105f, 169f);
-            float helpHeight = Mathf.Clamp(height * 0.28f, 86f, 111f);
+            float maximumHelpHeight = Mathf.Min(138f, height - 370f);
+            float helpHeight = Mathf.Clamp(height * 0.28f * textScale, 86f, maximumHelpHeight);
             float contentHeight = height - helpHeight - 72f;
             var main = new Rect(navWidth + 26f, 60f, width - navWidth - 38f, contentHeight);
             var help = new Rect(12f, height - helpHeight, width - 24f, helpHeight - 12f);
@@ -537,7 +589,7 @@ namespace UnityConsole.Reforged.UI
             Fill(new Rect(1, 1, width - 2f, height - 2f), Background);
             Fill(new Rect(1, 1, width - 2f, 48f), Surface);
             Fill(new Rect(1, 48f, width - 2f, 1f), Border);
-            GUI.Label(new Rect(16, 4, width - 82f, 40f), "Unity Console: Reforged", titleStyle);
+            GUI.Label(new Rect(16, 4, width - 82f, 40f), "Unity Console: Reforged 2.0.0", titleStyle);
 
             hovered = null;
             DrawControl(new Rect(width - 53f, 9f, 42f, 31f), Control.Close, "×");
@@ -562,6 +614,8 @@ namespace UnityConsole.Reforged.UI
                 DrawTravel(main);
             else if (section == Control.Story)
                 DrawStory(main);
+            else if (section == Control.Toolkit)
+                DrawToolkit(main);
             else
                 DrawOverview(main);
             if (section == Control.Inventory || nextInventoryEditor != null)
@@ -572,6 +626,7 @@ namespace UnityConsole.Reforged.UI
             HelpTopic topic = Topic;
             GUI.Label(new Rect(help.x + 13, help.y + 8, help.width - 23, 22f), topic.Name, headingStyle);
             GUI.Label(new Rect(help.x + 13, help.y + 32, help.width - 23, help.height - 37), topic.Description, helpStyle);
+            DrawResizeGrip(width, height);
         }
 
         private void DrawNavigation(Rect area)
@@ -598,7 +653,7 @@ namespace UnityConsole.Reforged.UI
             }
             finally { GUI.EndScrollView(); }
             DrawControl(new Rect(area.x, area.y + height + 6f, area.width, 29f), Control.MoveWindow,
-                moving ? "Finish Moving" : "Move Window");
+                moving ? L("overlay.move.finish", "Finish Moving") : Topics[(int)Control.MoveWindow].Name);
         }
 
         private void DrawOpacity(Rect area)
@@ -608,7 +663,7 @@ namespace UnityConsole.Reforged.UI
             bool selected = adjustingOpacity || !pointerHelp && focused == Control.Opacity;
             Fill(area, selected ? Selection : Surface);
             GUI.Label(new Rect(area.x + 10f, area.y + 1f, area.width - 20f, 22f),
-                $"Opacity {Mathf.RoundToInt(opacity * 100f)}%", bodyStyle);
+                L("overlay.opacity.value", "Opacity {0}%", Mathf.RoundToInt(opacity * 100f)), bodyStyle);
             float value = GUI.HorizontalSlider(new Rect(area.x + 11f, area.y + 26f, area.width - 22f, 12f),
                 opacity, MinimumOpacity, 1f);
             if (!Mathf.Approximately(value, opacity))
@@ -630,16 +685,19 @@ namespace UnityConsole.Reforged.UI
 
         private void DrawOverview(Rect area)
         {
-            GUI.Label(new Rect(area.x + 14, area.y + 12, area.width - 28f, 28f), "Deadfire session", headingStyle);
-            string session = snapshot != null && snapshot.State == DeadfirePartyState.Ready ? "Game loaded" : "Main menu";
+            GUI.Label(new Rect(area.x + 14, area.y + 12, area.width - 28f, 28f),
+                L("overview.session", "Deadfire session"), headingStyle);
+            string session = snapshot != null && snapshot.State == DeadfirePartyState.Ready ?
+                L("overview.loaded", "Game loaded") : L("overview.menu", "Main menu");
             GUI.Label(new Rect(area.x + 14, area.y + 50, area.width - 28f, 28f), session, bodyStyle);
             if (snapshot == null || snapshot.State != DeadfirePartyState.Ready)
                 return;
-            string mode = snapshot.Mode == DeadfireCombatMode.TurnBased ? "Turn-based" :
-                snapshot.Mode == DeadfireCombatMode.RealTimeWithPause ? "Real-time with pause" : "Combat mode unavailable";
+            string mode = snapshot.Mode == DeadfireCombatMode.TurnBased ? L("overview.turn-based", "Turn-based") :
+                snapshot.Mode == DeadfireCombatMode.RealTimeWithPause ? L("overview.real-time", "Real-time with pause") :
+                    L("overview.mode-unavailable", "Combat mode unavailable");
             GUI.Label(new Rect(area.x + 14, area.y + 78, area.width - 28f, 28f), mode, mutedStyle);
             GUI.Label(new Rect(area.x + 14, area.y + 106, area.width - 28f, 28f),
-                snapshot.InCombat ? "Combat active" : "Outside combat", mutedStyle);
+                snapshot.InCombat ? L("overview.in-combat", "Combat active") : L("overview.out-of-combat", "Outside combat"), mutedStyle);
         }
 
         private void DrawParty(Rect area)
@@ -652,75 +710,114 @@ namespace UnityConsole.Reforged.UI
             characterHovered = null;
             if (DeadfireCharacterCreation.Available)
             {
-                GUI.Label(new Rect(area.x + 14f, area.y + 12f, area.width - 28f, 28f), "Character creation", headingStyle);
-                DrawCharacterButton(new Rect(area.x + 14f, area.y + 50f, 124f, 28f), CharacterControl.Edit, "Edit points");
+                GUI.Label(new Rect(area.x + 14f, area.y + 12f, area.width - 28f, 28f),
+                    L("party.creation", "Character creation"), headingStyle);
+                DrawCharacterButton(new Rect(area.x + 14f, area.y + 50f, 149f, 28f), CharacterControl.Edit,
+                    L("party.creation.edit", "Edit points"));
                 return;
             }
-            GUI.Label(new Rect(area.x + 14, area.y + 12, area.width - 28f, 28f), "Active party", headingStyle);
+            GUI.Label(new Rect(area.x + 14, area.y + 12, area.width - 28f, 28f), L("party.active", "Active party"), headingStyle);
             if (snapshot == null || snapshot.State != DeadfirePartyState.Ready || snapshot.Members.Count == 0)
             {
                 string message = snapshot != null && snapshot.State == DeadfirePartyState.Ready ?
-                    "There are no active party members." : "Load a game to view your party.";
+                    L("party.empty", "There are no active party members.") : L("party.load-game", "Load a game to view your party.");
                 GUI.Label(new Rect(area.x + 14, area.y + 48, area.width - 28f, 48f), message, helpStyle);
                 return;
             }
 
-            DrawCharacterButton(new Rect(area.xMax - 138f, area.y + 12f, 124f, 28f), CharacterControl.Edit, "Edit Character");
+            DrawCharacterButton(new Rect(area.xMax - 184f, area.y + 12f, 170f, 28f), CharacterControl.Edit,
+                L("party.edit-character", "Edit Character"));
             var viewport = new Rect(area.x + 14, area.y + 48, area.width - 28f, area.height - 58f);
-            const float rowHeight = 59f;
-            bool scroll = snapshot.Members.Count * rowHeight > viewport.height;
-            float rowWidth = viewport.width - (scroll ? 17f : 2f);
-            var content = new Rect(0f, 0f, rowWidth, snapshot.Members.Count * rowHeight);
+            float rowWidth = viewport.width - 17f;
+            MeasurePartyRows(rowWidth);
+            var content = new Rect(0f, 0f, rowWidth, measuredPartyHeight);
             partyScroll = GUI.BeginScrollView(viewport, partyScroll, content);
             try
             {
+                float y = 0f;
                 for (int index = 0; index < snapshot.Members.Count; index++)
                 {
-                    DeadfirePartyMember member = snapshot.Members[index];
-                    float y = index * rowHeight;
+                    float rowHeight = partyRowHeights[index];
                     Fill(new Rect(0, y, rowWidth, rowHeight - 5f), Panel);
-                    GUI.Label(new Rect(10f, y + 4f, rowWidth - 20f, 24f), member.Name, bodyStyle);
-                    string level = member.Level.HasValue ? "Level " + member.Level.Value : "Level unavailable";
-                    string health = member.CurrentHitPoints.HasValue && member.MaxHitPoints.HasValue ?
-                        FormatPoints(member.CurrentHitPoints.Value) + " / " + FormatPoints(member.MaxHitPoints.Value) + " HP" : "HP unavailable";
-                    GUI.Label(new Rect(10f, y + 27f, rowWidth - 20f, 22f), level + "   ·   " + health, mutedStyle);
+                    GUI.Label(new Rect(10f, y + 4f, rowWidth - 20f, 24f), snapshot.Members[index].Name, bodyStyle);
+                    GUI.Label(new Rect(10f, y + 27f, rowWidth - 20f, rowHeight - 34f),
+                        partyDetails[index], partyDetailsStyle);
+                    y += rowHeight;
                 }
             }
             finally { GUI.EndScrollView(); }
         }
 
-        private static string FormatPoints(float points)
+        private void MeasurePartyRows(float width)
         {
-            return points.ToString("0.#", CultureInfo.CurrentCulture);
+            // Measure once per snapshot, resize or language change, rather than for each GUI event.
+            string locale = OverlayLocalization.Effective;
+            if (ReferenceEquals(measuredParty, snapshot) && width == measuredPartyWidth && locale == measuredPartyLocale)
+                return;
+            int count = snapshot.Members.Count;
+            if (partyDetails.Length != count)
+            {
+                partyDetails = new GUIContent[count];
+                partyRowHeights = new float[count];
+                for (int index = 0; index < count; index++)
+                    partyDetails[index] = new GUIContent();
+            }
+            measuredPartyHeight = 0f;
+            for (int index = 0; index < count; index++)
+            {
+                DeadfirePartyMember member = snapshot.Members[index];
+                string level = member.Level.HasValue ? L("party.level", "Level {0}", member.Level.Value) :
+                    L("party.level-unavailable", "Level unavailable");
+                partyDetails[index].text = level + "   ·   " + member.HealthText;
+                float detailsHeight = partyDetailsStyle.CalcHeight(partyDetails[index], width - 20f);
+                partyRowHeights[index] = Mathf.Max(59f, 34f + Mathf.Ceil(detailsHeight));
+                measuredPartyHeight += partyRowHeights[index];
+            }
+            measuredPartyWidth = width;
+            measuredPartyLocale = locale;
+            measuredParty = snapshot;
         }
 
         private void EnsureStyles()
         {
-            if (titleStyle != null)
+            if (titleStyle != null && styledTextScale == textScale && styledForChinese == OverlayLocalization.ChineseFontNeeded)
                 return;
+            styledTextScale = textScale;
+            styledForChinese = OverlayLocalization.ChineseFontNeeded;
+            compactStoryButton = null;
             windowStyle = new GUIStyle { padding = new RectOffset(), margin = new RectOffset(), border = new RectOffset() };
             titleStyle = Label(21, Text, FontStyle.Bold);
             headingStyle = Label(16, Accent, FontStyle.Bold);
             bodyStyle = Label(16, Text, FontStyle.Normal);
             mutedStyle = Label(14, Muted, FontStyle.Normal);
+            partyDetailsStyle = new GUIStyle(mutedStyle) { wordWrap = true };
+            measuredParty = null;
             helpStyle = Label(15, Text, FontStyle.Normal);
             helpStyle.alignment = TextAnchor.UpperLeft;
             helpStyle.wordWrap = true;
             buttonStyle = Label(15, Text, FontStyle.Bold);
             buttonStyle.padding = new RectOffset(12, 6, 0, 0);
+            buttonStyle.wordWrap = true;
             buttonStyle.hover.textColor = Accent;
             buttonStyle.active.textColor = Accent;
+            entryStyle = new GUIStyle(GUI.skin.textField) { fontSize = Mathf.RoundToInt(14f * textScale) };
+            Font entryFont = AppearanceFont();
+            if (entryFont != null)
+                entryStyle.font = entryFont;
         }
 
-        private static GUIStyle Label(int size, Color color, FontStyle weight)
+        private GUIStyle Label(int size, Color color, FontStyle weight)
         {
             var style = new GUIStyle(GUI.skin.label)
             {
-                fontSize = size,
+                fontSize = Mathf.RoundToInt(size * textScale),
                 fontStyle = weight,
                 alignment = TextAnchor.MiddleLeft,
                 clipping = TextClipping.Clip
             };
+            Font font = AppearanceFont();
+            if (font != null)
+                style.font = font;
             style.normal.textColor = color;
             return style;
         }

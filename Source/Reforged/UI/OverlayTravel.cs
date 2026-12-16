@@ -455,21 +455,24 @@ namespace UnityConsole.Reforged.UI
             float width = area.width - 2f * pad;
             if (!IsTravelReady)
             {
-                GUI.Label(new Rect(x, y + 12f, width, 54f), "Load a game to use Travel.", helpStyle);
+                GUI.Label(new Rect(x, y + 12f, width, 54f), L("travel.load", "Load a game to use Travel."), helpStyle);
                 return;
             }
             if (InTravelPreview)
             {
-                string title = timeEdits.HasPreview ? "Preview time control" : mapEdits.HasPreview || mapActionPreview != null ? "Preview map change" :
-                    travelRestorePreview ? "Preview checkpoint restore" : "Preview travel";
+                string title = timeEdits.HasPreview ? L("travel.preview.time", "Preview time control") :
+                    mapEdits.HasPreview || mapActionPreview != null ? L("travel.preview.map", "Preview map change") :
+                    travelRestorePreview ? L("checkpoint.preview", "Preview checkpoint restore") : L("travel.preview", "Preview travel");
                 GUI.Label(new Rect(x, y + 8f, width, 29f), title, headingStyle);
                 string description = timeEdits.HasPreview ? timeEdits.Description : mapEdits.HasPreview ? mapEdits.Description :
                     mapActionPreview != null ? mapActionPreview.Text : travelRestorePreview
-                    ? $"{travelCheckpoint.Label}\nReturn to {travelCheckpoint.MapName}. Restoring this save discards later progress." +
-                        (ReferenceEquals(travelCheckpoint, mapRadiusCheckpoint) ? "\nThe session's map radius returns to its prior value." : string.Empty)
+                    ? travelCheckpoint.Label + "\n" + L("character.restore.warning", "Return to {0}. Restoring discards later progress.", travelCheckpoint.MapName) +
+                        (ReferenceEquals(travelCheckpoint, mapRadiusCheckpoint) ? "\n" +
+                            L("travel.radius.restore", "The session's map radius returns to its prior value.") : string.Empty)
                     : localTravelPreview != null
                     ? $"{localTravelPreview.MapName} · {localTravelPreview.PartyCount} party {(localTravelPreview.PartyCount == 1 ? "member" : "members")}\nMove the party to its current ground destinations.\nReforged will create a separate save before moving the party."
-                    : $"{travelPreview.SourceName} → {travelPreview.Route.DestinationName}\n{travelPreview.Route.EntranceName} · {travelPreview.Route.EntryObjectName}\nReforged will create a separate save before moving the party.";
+                    : $"{travelPreview.SourceName} → {travelPreview.Route.DestinationName}\n{travelPreview.Route.EntranceName} · {travelPreview.Route.EntryObjectName}\n" +
+                        L("travel.checkpoint.first", "Reforged will create a separate save before moving the party.");
                 GUI.Label(new Rect(x, y + 43f, width, 83f), description, helpStyle);
                 DrawTravelButton(new Rect(x, y + 132f, 100f, 29f), TravelControl.Confirm,
                     timeEdits.HasPreview || mapEdits.HasPreview || mapActionPreview != null ? "Apply" :
@@ -479,9 +482,12 @@ namespace UnityConsole.Reforged.UI
             }
 
             float tabWidth = Mathf.Min(115f, (width - 8f) / 2f);
-            DrawTravelButton(new Rect(x, y + 8f, tabWidth, 28f), TravelControl.Locations, "Locations", !travelTimeTab && !travelMapTab);
-            DrawTravelButton(new Rect(x + tabWidth + 8f, y + 8f, tabWidth, 28f), TravelControl.TimeTab, "Time", travelTimeTab);
-            DrawTravelButton(new Rect(x + 2f * (tabWidth + 8f), y + 8f, tabWidth, 28f), TravelControl.MapTab, "Map", travelMapTab);
+            DrawTravelButton(new Rect(x, y + 8f, tabWidth, 28f), TravelControl.Locations,
+                L("travel.locations.name", "Locations"), !travelTimeTab && !travelMapTab);
+            DrawTravelButton(new Rect(x + tabWidth + 8f, y + 8f, tabWidth, 28f), TravelControl.TimeTab,
+                L("travel.time.name", "Time"), travelTimeTab);
+            DrawTravelButton(new Rect(x + 2f * (tabWidth + 8f), y + 8f, tabWidth, 28f), TravelControl.MapTab,
+                L("travel.map.name", "Map"), travelMapTab);
             if (travelMapTab)
             {
                 DrawTravelMap(x, y, width);
@@ -494,9 +500,9 @@ namespace UnityConsole.Reforged.UI
             }
             if (travelPickerOpen)
             {
-                GUI.Label(new Rect(x, y + 47f, 94f, 25f), "Search maps", bodyStyle);
+                GUI.Label(new Rect(x, y + 47f, 140f, 25f), L("travel.search", "Search maps"), bodyStyle);
                 GUI.SetNextControlName(TravelSearchField);
-                string query = GUI.TextField(new Rect(x + 95f, y + 47f, width - 95f, 25f), travelSearch, 80);
+                string query = GUI.TextField(new Rect(x + 142f, y + 47f, width - 142f, 25f), travelSearch, 80, entryStyle);
                 travelSearchFocused = GUI.GetNameOfFocusedControl() == TravelSearchField;
                 if (!string.Equals(query, travelSearch, StringComparison.Ordinal))
                 {
@@ -512,24 +518,27 @@ namespace UnityConsole.Reforged.UI
             if (destination != null)
             {
                 DrawTravelButton(new Rect(x, y + 49f, width, 28f), TravelControl.Destination, destination.Label + "  ▾");
-                GUI.Label(new Rect(x, y + 92f, width, 23f), "Arrival point", headingStyle);
+                GUI.Label(new Rect(x, y + 92f, width, 23f), L("travel.arrival", "Arrival point"), headingStyle);
                 DrawTravelButton(new Rect(x, y + 119f, 32f, 27f), TravelControl.PreviousEntrance, "‹");
                 DrawTravelButton(new Rect(x + 39f, y + 119f, 32f, 27f), TravelControl.NextEntrance, "›");
                 GUI.Label(new Rect(x + 82f, y + 119f, width - 82f, 27f), SelectedRoute.EntranceName, bodyStyle);
-                DrawTravelButton(new Rect(x, y + 157f, travelButtonWidth, 29f), TravelControl.ChooseRoute, "Preview Travel");
+                DrawTravelButton(new Rect(x, y + 157f, travelButtonWidth, 29f), TravelControl.ChooseRoute,
+                    L("travel.preview", "Preview travel"));
             }
             DrawTravelButton(new Rect(destination == null ? x : x + travelButtonWidth + 8f, y + 157f,
-                travelButtonWidth, 29f), TravelControl.ChooseLocal, "Preview Move Destination");
+                travelButtonWidth, 29f), TravelControl.ChooseLocal, L("travel.preview.move", "Preview movement"));
             if (travelCheckpoint != null)
-                DrawTravelButton(new Rect(x, y + 195f, Mathf.Min(width, 218f), 29f), TravelControl.Restore, "Restore checkpoint");
-            GUI.Label(new Rect(x, y + 234f, width, 60f), travelStatus ?? (destination == null ? "No verified travel routes are available." : null), helpStyle);
+                DrawTravelButton(new Rect(x, y + 195f, Mathf.Min(width, 218f), 29f), TravelControl.Restore,
+                    L("character.restore.name", "Restore checkpoint"));
+            GUI.Label(new Rect(x, y + 234f, width, 60f), travelStatus ?? (destination == null ?
+                L("travel.routes.none", "No verified travel routes are available.") : null), helpStyle);
         }
 
         private void DrawDestinationPicker(Rect area)
         {
             if (travelFiltered.Count == 0)
             {
-                GUI.Label(new Rect(area.x, area.y, area.width, 32f), "No matching maps.", helpStyle);
+                GUI.Label(new Rect(area.x, area.y, area.width, 32f), L("travel.maps.none", "No matching maps."), helpStyle);
                 return;
             }
             const float rowHeight = 31f;
@@ -593,7 +602,7 @@ namespace UnityConsole.Reforged.UI
             try
             {
                 GUI.enabled = previous && active;
-                clicked = GUI.Button(rect, new GUIContent(label, TravelTopics[(int)control].Description), buttonStyle);
+                clicked = GUI.Button(rect, new GUIContent(LocalAction(label), TravelTopics[(int)control].Description), buttonStyle);
             }
             finally { GUI.enabled = previous; }
             if (clicked)

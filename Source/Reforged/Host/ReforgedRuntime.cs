@@ -168,11 +168,13 @@ namespace UnityConsole.Reforged.Host
                     (NativeInputGate.KeyboardHeld(KeyCode.LeftControl) || NativeInputGate.KeyboardHeld(KeyCode.RightControl)) &&
                     (NativeInputGate.KeyboardHeld(KeyCode.LeftAlt) || NativeInputGate.KeyboardHeld(KeyCode.RightAlt)))
                 {
-                    for (int key = 1; key <= 9; key++)
+                    for (int key = 0; key <= 9; key++)
                     {
                         if (!NativeInputGate.KeyboardPressed((KeyCode)((int)KeyCode.Alpha0 + key)))
                             continue;
-                        Overlay.PreviewGameplayShortcut(key);
+                        int action = ToolkitProfile.Current.Action(key);
+                        if (action != 0 && !ToolkitProfile.Conflict(key))
+                            Overlay.PreviewGameplayShortcut(action);
                         break;
                     }
                 }
@@ -202,6 +204,26 @@ namespace UnityConsole.Reforged.Host
                 ReleaseShipCapacity();
                 warning("Reforged ship capacity is unavailable: " + error.GetBaseException().Message);
             }
+            ToolkitProfile.Initialize(configurationPath);
+            try
+            {
+                ToolkitRules.Install(new Harmony(PluginId + ".toolkit"));
+            }
+            catch (Exception error)
+            {
+                ToolkitRules.Shutdown();
+                warning("Reforged gameplay overrides unavailable. " + error.GetBaseException().Message);
+            }
+            try
+            {
+                DeadfireExpandedParty.Initialize(new Harmony(PluginId + ".expandedparty"));
+            }
+            catch (Exception error)
+            {
+                warning("Reforged party expansion unavailable. " + error.GetBaseException().Message);
+            }
+            ExpandedBanter.Install();
+            ExpandedBanterDialogue.Install();
             Overlay = componentOwner.AddComponent<OverlayWindow>();
             Overlay.Initialize(ReadPosition(), PersistPosition, enabled =>
             {
@@ -222,6 +244,14 @@ namespace UnityConsole.Reforged.Host
             ControllerNavigation held = ReadControllerNavigation();
             ControllerNavigation pressed = held & ~priorControllerNavigation;
             priorControllerNavigation = held;
+            if (Overlay.EditingToolkit && pressed == ControllerNavigation.None)
+            {
+                if (NativeInputGate.KeyboardPressed(KeyCode.Return) ||
+                    NativeInputGate.KeyboardPressed(KeyCode.KeypadEnter) ||
+                    NativeInputGate.KeyboardPressed(KeyCode.Escape))
+                    Overlay.FinishToolkitEdit();
+                return;
+            }
 
             if ((pressed & ControllerNavigation.Back) != 0 || NativeInputGate.KeyboardPressed(KeyCode.Escape))
                 Overlay.Navigate(OverlayNavigation.Back);
@@ -318,6 +348,12 @@ namespace UnityConsole.Reforged.Host
             ReleaseShipCapacity();
             if (wasOwner)
             {
+                foreach (Action stop in new Action[] { ExpandedBanterDialogue.Shutdown, ExpandedBanter.Shutdown,
+                    DeadfireExpandedParty.Shutdown, ToolkitRules.Shutdown })
+                {
+                    try { stop(); }
+                    catch (Exception error) { warning("Reforged cleanup failed in " + stop.Method.DeclaringType.Name + " " + error.GetType().Name); }
+                }
                 DeadfireMapTraversal.Reset();
                 DeadfireShipDuel.ResetProtection();
             }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using Game;
+using Game.UI;
 using GripDigital.Poe2;
 using HarmonyLib;
 using UnityEngine;
@@ -80,6 +81,11 @@ namespace UnityConsole.Reforged.Host
                 Patch(typeof(StandaloneInputModule), nameof(AllowPointerDispatch), "ProcessMouseEvent");
                 Patch(typeof(UICamera), nameof(AllowUpdate), "Update");
                 Patch(typeof(UICamera), nameof(AllowPointerDispatch), "ProcessMouse");
+                MethodInfo showSubrow = typeof(UIAbilityBarSubmenuButton).GetMethod(
+                    nameof(UIAbilityBarSubmenuButton.ShowSubrow), new[] { typeof(bool) });
+                if (showSubrow == null || showSubrow.IsStatic || showSubrow.ReturnType != typeof(void))
+                    throw new MissingMethodException(typeof(UIAbilityBarSubmenuButton).FullName, "ShowSubrow(Boolean)");
+                PatchOne(showSubrow, nameof(AllowSpellSubrow));
 
                 installed = this;
             }
@@ -186,7 +192,6 @@ namespace UnityConsole.Reforged.Host
         {
             const BindingFlags methods = BindingFlags.Instance | BindingFlags.Static |
                 BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
-            MethodInfo prefix = typeof(NativeInputGate).GetMethod(prefixName, BindingFlags.Static | BindingFlags.NonPublic);
             foreach (string name in names)
             {
                 int matched = 0;
@@ -195,27 +200,42 @@ namespace UnityConsole.Reforged.Host
                     if (original.Name != name)
                         continue;
 
-                    Patches previous = Harmony.GetPatchInfo(original);
-                    if (previous != null && previous.Owners.Contains(PatchOwner))
-                        throw new InvalidOperationException("An earlier Reforged input prefix is still installed.");
-
-                    ownedPatches.Add(original);
-                    harmony.Patch(original, prefix: new HarmonyMethod(prefix) { priority = Priority.First });
-                    bool present = false;
-                    Patches patches = Harmony.GetPatchInfo(original);
-                    if (patches != null)
-                        foreach (Patch patch in patches.Prefixes)
-                            if (patch.owner == PatchOwner && patch.PatchMethod.Module == prefix.Module &&
-                                patch.PatchMethod.MetadataToken == prefix.MetadataToken)
-                                present = true;
-
-                    if (!present)
-                        throw new InvalidOperationException("Reforged could not verify ownership of an input prefix.");
+                    PatchOne(original, prefixName);
                     matched++;
                 }
                 if (matched == 0)
                     throw new MissingMethodException(target.FullName, name);
             }
+        }
+
+        private void PatchOne(MethodInfo original, string prefixName)
+        {
+            MethodInfo prefix = typeof(NativeInputGate).GetMethod(prefixName, BindingFlags.Static | BindingFlags.NonPublic);
+            Patches previous = Harmony.GetPatchInfo(original);
+            if (previous != null && previous.Owners.Contains(PatchOwner))
+                throw new InvalidOperationException("An earlier Reforged input prefix is still installed.");
+
+            ownedPatches.Add(original);
+            harmony.Patch(original, prefix: new HarmonyMethod(prefix) { priority = Priority.First });
+            Patches patches = Harmony.GetPatchInfo(original);
+            if (patches != null)
+                foreach (Patch patch in patches.Prefixes)
+                    if (patch.owner == PatchOwner && patch.PatchMethod.Module == prefix.Module &&
+                        patch.PatchMethod.MetadataToken == prefix.MetadataToken)
+                        return;
+            throw new InvalidOperationException("Reforged could not verify ownership of an input prefix.");
+        }
+
+        private static bool AllowSpellSubrow(UIAbilityBarSubmenuButton __instance)
+        {
+            if (installed == null || __instance.TargetAction != AbilityBarButtonType.SubmenuSpells)
+                return true;
+
+            // During a device or turn change the hovered spell button may outlive its caster.
+            // Check before ShowSubrow allocates or locks a row. Native hover can retry on the
+            // next update, and the normal selection refresh remains in charge of the new actor.
+            UIAbilityBar bar = UIAbilityBar.Instance;
+            return bar != null && bar.SelectedObject != null;
         }
 
         private static bool BlockNative => !samplingOwnKeyboard && installed != null && installed.CapturesGameInput;

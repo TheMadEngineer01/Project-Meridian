@@ -182,7 +182,7 @@ namespace UnityConsole.Reforged.UI
                 if (field.Contains(Event.current.mousePosition))
                     travelHovered = TravelControl.MapValue;
                 GUI.SetNextControlName(MapValueField);
-                mapValue = GUI.TextField(field, mapValue, 12);
+                mapValue = GUI.TextField(field, mapValue, 12, entryStyle);
                 if (focusMapValue)
                     GUI.FocusControl(MapValueField);
                 else if (clearMapFocus && GUI.GetNameOfFocusedControl() == MapValueField)
