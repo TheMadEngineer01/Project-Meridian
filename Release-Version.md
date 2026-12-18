@@ -1,20 +1,34 @@
-# Unity Console: Reforged 2.0.0
+# Downloads and checksums
 
-Maintained by **The Mad Engineer** for Pillars of Eternity II: Deadfire.
+**Unity Console: Reforged 2.0.0** · [GitHub release](https://github.com/TheMadEngineer01/Project-Meridian/releases/tag/v2.0.0)
 
-Open the overlay with **Ctrl+F8** or both controller stick buttons. Adjust window size and language from the main menu. Load a copied save to try the party, exploration, combat and conversation options.
+Both [supported builds of Deadfire](Compatibility.md) use the same downloads. Pick **one** installation archive for your loader setup. The loader and overlay show **2.0.0**. Windows can show the four-part assembly and file version **2.0.0.0**.
 
-## Choosing a download
-
-| File ending | Choose it when |
+| Download | What it contains |
 | --- | --- |
-| BepInEx.zip | BepInEx alone starts the game. |
-| UMM.zip | Unity Mod Manager alone starts the game using DoorstopProxy. |
-| Coexistence.zip | Both managers are installed. Follow [the loader order guide](Coexistence.md). |
-| Source.zip | You want the C# code, XML packs, notices and build recipe. |
+| [Unity-Console-Reforged-2.0.0-BepInEx.zip](https://github.com/TheMadEngineer01/Project-Meridian/releases/download/v2.0.0/Unity-Console-Reforged-2.0.0-BepInEx.zip) | Reforged plugin and language packs for BepInEx 5.4.23.6 |
+| [Unity-Console-Reforged-2.0.0-UMM.zip](https://github.com/TheMadEngineer01/Project-Meridian/releases/download/v2.0.0/Unity-Console-Reforged-2.0.0-UMM.zip) | Standalone UMM host, manifest and language packs for UMM 0.33.4 with DoorstopProxy |
+| [Unity-Console-Reforged-2.0.0-Coexistence.zip](https://github.com/TheMadEngineer01/Project-Meridian/releases/download/v2.0.0/Unity-Console-Reforged-2.0.0-Coexistence.zip) | BepInEx host and language packs, bridge, opt-in file and UMM entry for [both loaders](Coexistence.md) |
+| [Unity-Console-Reforged-2.0.0-Source.zip](https://github.com/TheMadEngineer01/Project-Meridian/releases/download/v2.0.0/Unity-Console-Reforged-2.0.0-Source.zip) | C# sources, XML packs, notices, manifest and [build recipe](Building.md) |
+| [SHA256SUMS.txt](https://github.com/TheMadEngineer01/Project-Meridian/releases/download/v2.0.0/SHA256SUMS.txt) | Published SHA-256 values for the four ZIPs above |
 
-Install a single package and keep its language files with the host. The loader and overlay display **2.0.0**. The assembly and file versions are **2.0.0.0**.
+GitHub also supplies automatic source snapshots. For an exact match with the source checksum, download the named **Source.zip** asset above.
 
-**Protect your save.** Keep a separate manual save with five or fewer primary characters. Expanded parties need Reforged to restore everyone. Before removing the mod, bench extra companions, save to a new slot and confirm that the save reloads.
+## Verify a download on Windows
 
-[Release notes](CHANGELOG.md) · [Installation](Installation.md) · [Controls and recovery](User-Guide.md) · [Compatibility](Compatibility.md) · [Credits and licensing](NOTICE.md)
+1. Open a terminal in the folder containing the downloaded ZIP. Run the command below with the filename you chose.
+2. Compare the full 64-character result with the corresponding line below. Uppercase and lowercase letters are equivalent.
+3. If it differs, leave the archive unopened, confirm the filename and download it again from the release page. Once it matches, follow [installation and removal](Installation.md).
+
+```text
+certutil -hashfile "Unity-Console-Reforged-2.0.0-BepInEx.zip" SHA256
+```
+
+```text
+4fd500a83ceaf0de876ba93b7673cd28d4979b26adeb43503541d03170447c85  Unity-Console-Reforged-2.0.0-BepInEx.zip
+7a31bd1aa6820205c851b394c7c075e77225585a362810b1649bfc9561bfa8c1  Unity-Console-Reforged-2.0.0-Coexistence.zip
+81860ba82925490e08ae1a3f244a97266ac0232c23f7006a3257a244deb7b604  Unity-Console-Reforged-2.0.0-Source.zip
+d0800869df74912b99698101462c2d0a84b209f5f4a0b4489c2aa183ae5ff41c  Unity-Console-Reforged-2.0.0-UMM.zip
+```
+
+[Release notes](CHANGELOG.md) · [Save recovery](Save-Recovery.md) · [Home](README.md)

@@ -1,29 +1,34 @@
 # Unity Console: Reforged 2.0.0
 
-Maintained by **The Mad Engineer** for Pillars of Eternity II: Deadfire.
+[Downloads and checksums](Release-Version.md) · [Installation](Installation.md) · [Player guide](User-Guide.md) · [Known limits](Compatibility.md)
 
 ## Interface and profiles
 
-- Move and resize the overlay, adjust opacity and scale interface elements and text separately.
-- Choose from nine XML language packs and configure shortcuts with conflict detection.
-- Save, import and export gameplay profiles or select a preset.
+- Move and resize the overlay at the main menu or in play. Adjust opacity, interface scale and text size independently.
+- Follow the game language or choose from [nine XML interface packs](Localization.md). Some controls and messages use English.
+- Preview a gameplay preset, import or export a profile and configure keyboard shortcuts with conflict checks.
 
-## Party, equipment and conversations
+## Party and equipment
 
-- Manage up to 14 primary characters with the experimental party setting. Ranger animals have separate slots.
-- Search items, abilities, passive talents and enchantments by name or ID. Check the source catalogue for selected rewards, locations and merchants.
-- Preview compatible enchantment changes and remove an eligible upgrade when another supported branch remains.
-- Use Banter Booster for more chances at ambient exchanges and All Companion Comments for eligible speakers in supported conversations. Both options are off by default.
-- Adjust selected skill or attribute thresholds on eligible player responses.
+- Set an experimental limit of five to 14 primary characters. Ranger animals use separate slots. Read [party size and recovery](User-Guide.md#party-size) before expanding.
+- Search items, abilities, passive talents and enchantments by name or ID. Review source hints covering 38 item definitions.
+- Preview compatible enchantment changes and remove an eligible upgrade while keeping another supported branch.
+
+## Conversations
+
+- **Banter Booster** increases the chance of an eligible ambient exchange. **All Companion Comments** lets qualifying companions take turns in supported conversations. Both options start off. Story conditions still apply.
+- Reduce eligible player skill or attribute thresholds by one to three points. [Dialogue controls](User-Guide.md#banter-and-dialogue)
 
 ## Combat and exploration
 
-- Configure local movement, stealth, friendly damage, real-time recovery and cooldowns, disengagement, automatic healing, camera zoom, loot reach, trap detection, routine arrival saves and party XP.
-- See current HP, effective maximum, surplus and the uninjured maximum when it differs. Healing preserves an existing surplus.
-- Restore Cipher Focus up to the native starting limit outside combat. The spell menu waits for a selected caster during input and turn changes.
+- Tune local movement, stealth, direct friendly damage, real-time recovery and cooldowns, disengagement, camera zoom, loot reach, trap detection, routine arrival saves and party XP.
+- Check current HP, effective maximum, surplus and the uninjured maximum when it differs. Healing preserves existing surplus. Set a threshold and separately enable [automatic party healing](User-Guide.md#automatic-party-healing) for the session.
+- Restore Cipher Focus up to the native starting limit outside combat. In turn-based play, the spell menu waits for a selected caster during input and turn changes.
 
-## Installation
+## Before changing your setup
 
-Use BepInEx, Unity Mod Manager with DoorstopProxy, or the combined configuration. The combined package runs one Reforged overlay under BepInEx.
+Keep a separate save with five or fewer primary characters. Finish Ranger retraining and verify that a standard-size party reloads before removal. [Recovery instructions](Save-Recovery.md)
 
-[Installation](Installation.md) · [Controls and save recovery](User-Guide.md) · [Compatibility and limitations](Compatibility.md)
+Use the package for BepInEx, UMM with DoorstopProxy, or [both loaders together](Coexistence.md). Each setup runs one active Reforged host.
+
+[What the tests covered](Verification.md) · [Credits and licenses](NOTICE.md) · [Home](README.md)

@@ -1,40 +1,52 @@
-# Compatibility and limitations
+# Compatibility and known limits
 
-Unity Console: Reforged 2.0.0 was tested on the Windows x64 Mono edition of Pillars of Eternity II: Deadfire with **GOG 5.1.0.266636** and **Steam 5.1.0.266523**.
+Unity Console: Reforged 2.0.0 runs in the **Windows x64 Mono** edition of Pillars of Eternity II: Deadfire. The table records where Deadfire loaded **one** active Reforged host and returned input to the game after the overlay closed.
 
-Both game builds loaded one Reforged host in each of these configurations.
+| Loader setup | GOG 5.1.0.266636 | Steam 5.1.0.266523 |
+| --- | --- | --- |
+| BepInEx 5.4.23.6 | Tested | Tested |
+| Unity Mod Manager 0.33.4 with DoorstopProxy | Tested | Tested |
+| Both, BepInEx installed first | Tested | Tested |
+| Both, UMM installed first | Tested | Tested |
 
-- BepInEx 5.4.23.6 alone.
-- Unity Mod Manager 0.33.4 alone, installed with **DoorstopProxy**.
-- Both loaders together, with either installed first. Follow the [coexistence instructions](Coexistence.md) so BepInEx starts Reforged and Unity Mod Manager delegates to it.
+With both loaders, follow [the instructions for your installation order](Coexistence.md). BepInEx starts the host and UMM delegates to it. Other operating systems, modified game assemblies, other game or loader versions and arbitrary combinations of mods remain unverified.
 
-The checks covered opening and closing the overlay, navigating the Toolkit and returning input to Deadfire. Gameplay tests covered selected scenarios across these configurations. Other operating systems, game builds, loader versions, modified game assemblies and arbitrary mod combinations remain untested.
+## Controls and combat
 
-## Before using an existing save
+- **Real-time with pause and turn-based play** were exercised in selected encounters. Tests used simulated controller and keyboard input and synthetic pointer events. Individual physical devices, Steam Input profiles and remapping utilities remain unverified.
+- **Spell selection.** During a turn or input change, the spell menu waits for a selected caster. On both storefronts with both loaders, a simulated gamepad reached native targeting for Mind Wave after a controlled Focus refill. The test canceled before committing a target. This checks targeting and cancellation. It leaves spell damage and other spell menus unverified.
+- **Health.** Injury and temporary bonuses can change the maximum. Reforged shows surplus HP and preserves it during healing. [Automatic party healing](User-Guide.md#automatic-party-healing) can continue in eligible unpaused combat after you close the overlay. Disable it explicitly to stop it in the current session.
+- **Timers and rules.** Recovery and cooldown factors apply to eligible new real-time timers. Charges, resources and turn rules can govern other actions. Suppressing routine arrival saves leaves required scripted saves in place.
 
-Keep a separate manual save and back up your settings. Game changes can persist after you remove the mod. Review the target and recovery method before applying a change. Loading a checkpoint discards later progress.
+## Party size and saves
 
-## Party, health and combat
+**Expansion is experimental.** Keep a separate manual save with five or fewer primary characters. Reforged can manage up to 14 primaries plus separately linked Ranger animals. Tests included 14 primaries with Ishiza and expanded-party save and reload in both combat modes. A new session can require raising the limit again. Avoid combining mods that change party size.
 
-- **Expanded parties are experimental.** Tests covered combat with 14 primary characters plus Ishiza. The expanded roster survived saving and reloading in both real-time with pause and turn-based modes. A new session can require you to raise the limit again. Keep a backup with five or fewer primaries and [reduce the party before removing Reforged](User-Guide.md#party-size). Crowded walkways, scripted positioning, custom formations and long playthroughs can expose other limits. Avoid combining party-size mods.
-- **Party screen size.** Deadfire shows up to five portraits on a save card. At 1152 × 648, its Party Management window can extend beyond the screen even when all 14 portraits fit. Enlarge the game window if you cannot see the confirmation buttons.
-- **Health.** Reforged displays the current maximum and any HP above it. Healing preserves a surplus. Deadfire can change the maximum when injuries or temporary bonuses change. The [health examples](User-Guide.md#character-and-equipment) explain these values and how to stop automatic healing.
-- **Turn-based input.** During a turn or device change, the spell submenu waits for a selected caster. On both game builds, simulated controller input selected and canceled Mind Wave without spending Focus, then advanced a turn. Keyboard input advanced the next turn. Physical controller models, Steam Input profiles and remapping tools were outside these checks.
+Deadfire displays up to five portraits on a save card. At 1152 × 648, Party Management can extend beyond the screen even when all portraits fit. Enlarge the game window if the confirmation buttons are out of reach. Narrow paths, scripted scenes, custom formations and long campaigns can expose other limits.
+
+Before removing Reforged, [finish Ranger retraining and reduce the party](Save-Recovery.md#returning-to-a-standard-party). Save to a new slot and verify that it reloads. A checkpoint may be unavailable during combat, transitions or restricted game modes. Removing the mod leaves saved edits in place.
 
 ## Companion dialogue
 
-**Banter Booster** increases the chance of an eligible ambient exchange. All 12 initial routes in the game's banter selector have destinations in both builds. The game still controls timing and checks party membership, relationships, prior conversations and story progress.
+Both options start off under [Toolkit → Banter & dialogue](User-Guide.md#banter-and-dialogue).
 
-**All Companion Comments** supports 100 groups across 65 conversations, with 531 possible comments. The game checks each speaker and line. The option preserves the original destination after each supported group. Groups that no longer match the expected structure retain the game's selection rules.
+- **Banter Booster** raises the chance of an eligible ambient exchange. All 12 initial routes in the banter selector have destinations in both builds. Timing, party membership, relationships, earlier conversations and story conditions still matter. A successful roll can produce silence.
+- **All Companion Comments** supports 100 groups in 65 conversations, with 531 possible comments. Each line still needs an eligible speaker. Supported groups return to the original destination. Competing choices by the same speaker, scripted branches and groups that no longer match the expected structure keep the game’s selection rules.
 
-Offline checks found text for all 531 comments in each of the ten installed game languages. These checks cover the conversation files and text tables. Actual speech, subtitle timing and the route taken depend on your game. Avoid overlapping changes to companion dialogue or banter scheduling.
+File checks found text for all 531 candidates in all ten installed game languages. Those checks establish the presence of text. They cannot predict speech, subtitle timing or every path through a campaign. Avoid competing dialogue or banter changes. Reforged’s [nine interface packs](Localization.md) cover a separate set of strings.
 
-## Other limits
+## Items, travel and ships
 
-- **Item and upgrade coverage is partial.** The source list describes 38 definitions. Item availability still depends on story progress, location, inventory and edition. Upgrade actions require matching native identities and compatible effects. Unsupported changes stay unavailable.
-- **Rules have boundaries.** Recovery and cooldown factors affect eligible new real-time timers. Some skills use charges, resources or round rules. Suppressing routine arrival saves does not affect required scripted saves. Keep backups and use manual saves. Checkpoint operations may be unavailable during combat, transitions and restricted game modes.
-- **Travel follows the story.** A native introduction can move the party after arrival. The Vailian Trading Company upper landing remains excluded. Read the [travel and recovery notes](User-Guide.md#ships-and-travel).
-- **Language and display.** Nine interface packs cover the Toolkit and selected existing controls. Some messages use English. Game content follows Deadfire’s language. Fonts affect which characters appear, and screen size limits scaling.
-- **Storefront services.** Testing uses local saves and the installed Steam executable with the client closed. Online play, synchronization, and platform achievement delivery remain unverified. The game may show local award notifications while offline. Local achievement settings do not guarantee a storefront award.
+| Area | What to expect |
+| --- | --- |
+| Items | Source hints cover 38 item definitions. Availability depends on progress, location, inventory and edition. Enchantment changes require compatible effects and matching native identities. |
+| Travel | The catalogue lists 338 eligible routes to 150 destinations, 81 with multiple routes. Two Bathhouse entrances produced distinct arrivals in play. Other entries have varying coverage. A story introduction can move the party after arrival. The Vailian Trading Company upper landing stays unavailable. |
+| Ship combat | Selected boarding, recovery and Undo scenarios completed. Ship encounters also produced diagnostic exceptions, including in runs without Reforged. One turn-based shutdown exception remains unexplained. See [what the tests covered](Verification.md#boarding-and-shutdown). |
 
-Rebuilding with each reference set verifies compilation. Gameplay coverage is representative. A successful launch does not establish every encounter, quest route, equipment combination or save migration. Performance depends on the scene, resolution, mod set and party size.
+## Platform and display limits
+
+Tests used local saves. Steam checks ran with the client closed. Online Steam, cloud synchronization and live storefront achievement delivery remain unverified. The game can display local award notifications while offline. [Achievement controls](User-Guide.md#globals-console-and-achievements) change local behavior and cannot guarantee or revoke a platform award.
+
+Screen size and fonts affect the overlay. Frame times vary with scene, hardware, background activity and mod load. See [the measured conditions](Verification.md#frame-times) before comparing results.
+
+[Installation](Installation.md) · [Player guide](User-Guide.md) · [Troubleshooting](Troubleshooting.md) · [Home](README.md)
