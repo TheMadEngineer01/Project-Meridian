@@ -6,8 +6,8 @@ namespace UnityConsole.Reforged.UI
     public sealed partial class OverlayWindow
     {
         private const string AppearancePreferencePrefix = "UnityConsole.Reforged.Overlay.";
-        private const float DefaultWindowWidth = 710f;
-        private const float DefaultWindowHeight = 486f;
+        private const float DefaultWindowWidth = 1120f;
+        private const float DefaultWindowHeight = 700f;
         private const float MinimumWindowWidth = 710f;
         private const float MinimumWindowHeight = 486f;
         private const float MaximumWindowWidth = 1600f;

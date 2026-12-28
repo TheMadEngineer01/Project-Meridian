@@ -1,34 +1,16 @@
 # Downloads and checksums
 
-**Unity Console: Reforged 2.0.0** · [GitHub release](https://github.com/TheMadEngineer01/Project-Meridian/releases/tag/v2.0.0)
+**Unity Console: Reforged — The Captain’s Toolkit 5.1.0** · [Releases](https://github.com/TheMadEngineer01/Project-Meridian/releases) · [Installation](Installation.md)
 
-Both [supported builds of Deadfire](Compatibility.md) use the same downloads. Pick **one** installation archive for your loader setup. The loader and overlay show **2.0.0**. Windows can show the four-part assembly and file version **2.0.0.0**.
+Download one of the BepInEx, UMM or Coexistence ZIPs. Developers can use the separate Source ZIP. Look for **5.1.0** on the release and in the overlay. The four-part managed file version is **5.1.0.0**. Both supported storefronts use the same downloads.
 
-| Download | What it contains |
+Compare the complete archive with its entry in the release’s `SHA256SUMS.txt` before opening it. For example, in Windows Terminal run `certutil -hashfile Unity-Console-Reforged-5.1.0-UMM.zip SHA256` from the download folder for UMM. If the value differs, do not install it. Fetch a fresh copy from the project release.
+
+| Managed component | SHA-256 |
 | --- | --- |
-| [Unity-Console-Reforged-2.0.0-BepInEx.zip](https://github.com/TheMadEngineer01/Project-Meridian/releases/download/v2.0.0/Unity-Console-Reforged-2.0.0-BepInEx.zip) | Reforged plugin and language packs for BepInEx 5.4.23.6 |
-| [Unity-Console-Reforged-2.0.0-UMM.zip](https://github.com/TheMadEngineer01/Project-Meridian/releases/download/v2.0.0/Unity-Console-Reforged-2.0.0-UMM.zip) | Standalone UMM host, manifest and language packs for UMM 0.33.4 with DoorstopProxy |
-| [Unity-Console-Reforged-2.0.0-Coexistence.zip](https://github.com/TheMadEngineer01/Project-Meridian/releases/download/v2.0.0/Unity-Console-Reforged-2.0.0-Coexistence.zip) | BepInEx host and language packs, bridge, opt-in file and UMM entry for [both loaders](Coexistence.md) |
-| [Unity-Console-Reforged-2.0.0-Source.zip](https://github.com/TheMadEngineer01/Project-Meridian/releases/download/v2.0.0/Unity-Console-Reforged-2.0.0-Source.zip) | C# sources, XML packs, notices, manifest and [build recipe](Building.md) |
-| [SHA256SUMS.txt](https://github.com/TheMadEngineer01/Project-Meridian/releases/download/v2.0.0/SHA256SUMS.txt) | Published SHA-256 values for the four ZIPs above |
+| `BepInEx/UnityConsole.Reforged.dll` | `657477848EA18402E6E511ADC1DC40EB5CD4C96B75B5DC99CA3617A63FD9505B` |
+| `UmmBridge/UnityConsole.Reforged.UmmBridge.dll` | `B1456108F7EDCC498DBD81E63E31408FE2179FB394E363D2035850BA5C07BF0F` |
+| `UmmCoexistence/UnityConsole.Reforged.UMM.dll` | `9BD6BC7C257C0901F2E1D6635C1AB096BD26AC38920E453F234FDF57EA69665D` |
+| `UmmDirect/UnityConsole.Reforged.UMM.dll` | `9319D2B51C740A95C27586307FC134AB6B739D367AC707476648E6722D08A5EF` |
 
-GitHub also supplies automatic source snapshots. For an exact match with the source checksum, download the named **Source.zip** asset above.
-
-## Verify a download on Windows
-
-1. Open a terminal in the folder containing the downloaded ZIP. Run the command below with the filename you chose.
-2. Compare the full 64-character result with the corresponding line below. Uppercase and lowercase letters are equivalent.
-3. If it differs, leave the archive unopened, confirm the filename and download it again from the release page. Once it matches, follow [installation and removal](Installation.md).
-
-```text
-certutil -hashfile "Unity-Console-Reforged-2.0.0-BepInEx.zip" SHA256
-```
-
-```text
-4fd500a83ceaf0de876ba93b7673cd28d4979b26adeb43503541d03170447c85  Unity-Console-Reforged-2.0.0-BepInEx.zip
-7a31bd1aa6820205c851b394c7c075e77225585a362810b1649bfc9561bfa8c1  Unity-Console-Reforged-2.0.0-Coexistence.zip
-81860ba82925490e08ae1a3f244a97266ac0232c23f7006a3257a244deb7b604  Unity-Console-Reforged-2.0.0-Source.zip
-d0800869df74912b99698101462c2d0a84b209f5f4a0b4489c2aa183ae5ff41c  Unity-Console-Reforged-2.0.0-UMM.zip
-```
-
-[Release notes](CHANGELOG.md) · [Save recovery](Save-Recovery.md) · [Home](README.md)
+Both UMM variants install under the same filename. The direct variant owns the overlay. The coexistence variant delegates to BepInEx. Use the archive for your setup. [Build instructions](Building.md)

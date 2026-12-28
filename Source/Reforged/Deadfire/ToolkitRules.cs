@@ -25,7 +25,7 @@ namespace UnityConsole.Reforged.Deadfire
         {
             patches = harmony;
             Register(typeof(Mover), "GetRunSpeed", after: nameof(Speed));
-            Register(typeof(Mover), "GetWalkSpeed", after: nameof(Speed));
+            Register(typeof(Mover), "GetWalkSpeed", after: nameof(WalkSpeed));
             Register(typeof(Stealth), "AddSuspicion", nameof(Suspicion), signature: new[] {
                 typeof(Guid), typeof(float), typeof(Relationship), typeof(DetectionType) });
             Register(typeof(Health), "AddHealth", nameof(FriendlyDamage));
@@ -38,6 +38,7 @@ namespace UnityConsole.Reforged.Deadfire
             Register(typeof(Container), "FindAreaLootableContainersInRange", transform: nameof(ReadLimits));
             Register(typeof(SyncCameraOrthoSettings), "SetZoomLevel", transform: nameof(ReadLimits));
             Register(typeof(GameState), "FinalizeLevelLoad", transform: nameof(TransitionSave));
+            CaptainRules.Install();
             Available = true;
         }
 
@@ -56,6 +57,7 @@ namespace UnityConsole.Reforged.Deadfire
 
         internal static void Shutdown()
         {
+            CaptainRules.Shutdown();
             Available = false;
             foreach (MethodInfo target in Installed)
                 patches.Unpatch(target, HarmonyPatchType.All, patches.Id);
@@ -63,8 +65,11 @@ namespace UnityConsole.Reforged.Deadfire
             patches = null;
         }
 
-        private static void Speed(Mover __instance, ref float __result)
+        private static void WalkSpeed(Mover __instance, ref float __result) => SpeedFactor(__instance,ref __result,true);
+        private static void Speed(Mover __instance, ref float __result) => SpeedFactor(__instance,ref __result,false);
+        private static void SpeedFactor(Mover __instance, ref float __result, bool walk)
         {
+            if (__result > 0) __result *= CaptainRules.Movement(__instance,walk);
             if (Settings[Rule.Speed] != 100 && __result > 0 && Party(__instance))
                 __result *= Settings.Factor(Rule.Speed);
         }

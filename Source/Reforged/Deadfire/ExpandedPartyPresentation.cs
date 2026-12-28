@@ -389,18 +389,49 @@ namespace UnityConsole.Reforged.Deadfire
                 int count = Party.ActiveChildCount;
                 const int columns = 7;
                 int rows = (count + columns - 1) / columns;
-                float width = stockCard.size.x;
+                Bounds footprint = stockCard;
                 float height = stockCard.size.y;
+                // Include the hit target and surrounding frame in the fit. Textures alone
+                // underestimate the native card, particularly at the bottom of row two.
+                for (int index = 0; index < count; index++)
+                {
+                    GameObject clone = Party.GetClone(index);
+                    if (clone == null)
+                        continue;
+                    Transform icon = clone.transform;
+                    if (scales.TryGetValue(icon, out Vector3 stock))
+                        icon.localScale = stock;
+                    else
+                        scales.Add(icon, icon.localScale);
+                    var native = clone.GetComponent<UIPartyManagementIcon>();
+                    if (native == null || native.Portrait == null)
+                        continue;
+                    Bounds portrait = NGUIMath.CalculateRelativeWidgetBounds(grid.transform, native.Portrait.transform);
+                    Vector3 shift = stockCard.center - portrait.center;
+                    footprint.Encapsulate(portrait.min + shift);
+                    footprint.Encapsulate(portrait.max + shift);
+                    if (native.Collider is BoxCollider box)
+                    {
+                        Vector3 half = box.size * 0.5f;
+                        for (int corner = 0; corner < 8; corner++)
+                        {
+                            Vector3 local = box.center + new Vector3((corner & 1) == 0 ? -half.x : half.x,
+                                (corner & 2) == 0 ? -half.y : half.y, (corner & 4) == 0 ? -half.z : half.z);
+                            footprint.Encapsulate(grid.transform.InverseTransformPoint(box.transform.TransformPoint(local)) + shift);
+                        }
+                    }
+                }
+                float width = footprint.size.x;
                 if (width <= 0f || height <= 0f || cellWidth <= 0f)
                     return;
 
-                float stockSpan = width + (NativeLimit - 1) * cellWidth;
+                float stockSpan = stockCard.size.x + (NativeLimit - 1) * cellWidth;
                 float inset = stockSpan * 0.018f;
-                float rowGap = height * 0.026f;
-                float topInset = height * 0.016f;
+                float rowGap = height * 0.052f;
+                float usableHeight = height * 0.87f;
                 float columnStride = (stockSpan - 2f * inset - width * 0.62f) / (columns - 1);
                 float scale = Mathf.Min(0.62f, (columnStride - inset * 0.38f) / width,
-                    (height - 2f * topInset - (rows - 1) * rowGap) / (rows * height));
+                    (usableHeight - (rows - 1) * rowGap) / (rows * footprint.size.y));
                 if (scale <= 0f)
                     return;
                 for (int index = 0; index < count; index++)
@@ -409,23 +440,22 @@ namespace UnityConsole.Reforged.Deadfire
                     if (clone == null)
                         continue;
                     Transform icon = clone.transform;
-                    if (!scales.TryGetValue(icon, out Vector3 original))
-                    {
-                        original = icon.localScale;
-                        scales.Add(icon, original);
-                    }
-                    icon.localScale = original * scale;
+                    icon.localScale = scales[icon] * scale;
                 }
                 float rowWidth = Mathf.Min(columns, count);
                 grid.cellWidth = (stockSpan - 2f * inset - width * scale) / (rowWidth - 1f);
-                grid.cellHeight = height * scale + rowGap;
+                grid.cellHeight = footprint.size.y * scale + rowGap;
                 grid.maxPerLine = columns;
                 grid.transform.localPosition = position;
                 grid.Reposition();
 
                 Bounds first = CardBounds();
-                Vector3 adjustment = new Vector3(stockCard.min.x + inset - first.min.x,
-                    stockCard.max.y - topInset - first.max.y + (rows == 2 ? height * 0.137f : 0f), 0f);
+                // Anchor in panel-local units. The native single row is below the
+                // panel centre. A second row anchored to it crossed the Roster band.
+                float panelCentre = stockCard.center.y + height * 0.265f;
+                float centre = panelCentre + (rows - 1) * grid.cellHeight * 0.5f;
+                Vector3 adjustment = new Vector3(stockCard.min.x + inset + (stockCard.min.x - footprint.min.x) * scale - first.min.x,
+                    centre - first.center.y - (footprint.center.y - stockCard.center.y) * scale, 0f);
                 Transform layout = grid.transform;
                 layout.localPosition = position + layout.localRotation * Vector3.Scale(adjustment, layout.localScale);
             }

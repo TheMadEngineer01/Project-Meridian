@@ -214,7 +214,7 @@ namespace UnityConsole.Reforged.UI
             float x = area.x + 12f, y = area.y + 10f, width = area.width - 24f;
             if (reputationEdits.HasPreview)
             {
-                GUI.Label(new Rect(x, y, width, 28f), "Review reputation edit", headingStyle);
+                GUI.Label(new Rect(x, y, width, 28f), L("caption.reviewReputationEdit", "Review reputation edit"), headingStyle);
                 GUI.Label(new Rect(x, y + 38f, width, 68f), reputationEdits.Description, helpStyle);
                 DrawReputationButton(new Rect(x, y + 111f, 84f, 26f), ReputationControl.Apply, "Apply");
                 DrawReputationButton(new Rect(x + 91f, y + 111f, 84f, 26f), ReputationControl.Cancel, "Cancel");
@@ -262,7 +262,7 @@ namespace UnityConsole.Reforged.UI
             GUI.enabled = previous && ReputationControlEnabled(control);
             try
             {
-                if (GUI.Button(rect, LocalAction(label), buttonStyle))
+                if (GUI.Button(rect, LocalAction(label, rect, buttonStyle), buttonStyle))
                 {
                     reputationEditing = false;
                     GUIUtility.keyboardControl = 0;

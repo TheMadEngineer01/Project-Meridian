@@ -47,7 +47,7 @@ namespace UnityConsole.Reforged.Host
                 return true;
             };
             entry.OnGUI = mod => GUILayout.Label(BridgeMatches(active)
-                ? "Unity Console: Reforged 2.0.0  ·  BepInEx  ·  Ctrl+F8"
+                ? "The Captain’s Toolkit 5.1.0  ·  BepInEx"
                 : "Unity Console: Reforged  ·  BepInEx  ✕");
             return true;
 #else

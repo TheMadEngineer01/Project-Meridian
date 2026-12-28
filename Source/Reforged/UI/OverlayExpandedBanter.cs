@@ -163,6 +163,7 @@ namespace UnityConsole.Reforged.UI
             expandedCheckRestorePreview = false;
             expandedCheckBusy = true;
             ExpandedBanterDialogue.Disable();
+            ExpandedBanterDialogue.SetInsights(0);
             StartCoroutine(DeadfireTravel.Restore(expandedCheckCheckpoint, error =>
             {
                 expandedCheckBusy = false;

@@ -1,8 +1,8 @@
-# Using Unity Console: Reforged 2.0.0
+# Using Unity Console: Reforged 5.1.0
 
 [Overview](README.md) · [Installation](Installation.md) · [Save recovery](Save-Recovery.md) · [Troubleshooting](Troubleshooting.md)
 
-Press **Ctrl+F8** or press both controller sticks in together to open and close Reforged. At the main menu, set up the window and language. Load a game to work with your party, equipment and story. Hover over a control or focus it to see its help.
+By default, press **Ctrl+F8** or press both controller sticks in together to open and close Reforged. At the main menu, set up the window and language. Load a game to work with your party, equipment and story. Hover over a control or focus it to see its help.
 
 **Before editing a playthrough you care about, make a separate manual save.** Some actions change the world immediately. Keep that save until you have checked the result after a reload.
 
@@ -17,6 +17,13 @@ Press **Ctrl+F8** or press both controller sticks in together to open and close 
 | Hear more companion dialogue or ease a skill check | [Toolkit → Banter & dialogue](#banter-and-dialogue) |
 | Change the language, find an item source or set shortcuts | [Toolkit](#finding-the-toolkit) |
 | Review quests, revisit a conversation or change game rules | [Story](#story-and-rules) |
+
+## Quick links
+
+- [Window settings, input and movement](Window-and-Keys.md)
+- [Inventory, quality, equipment and loot](Inventory.md)
+- [Party, progression, dialogue and discovery](Party.md)
+- [Captain’s tools, loadouts, combat, provisions and trade](Captain.md)
 
 ## Moving around the overlay
 
@@ -80,10 +87,7 @@ For an existing Ranger, look for **Animal companion name**, companion attributes
 
 ### Add, remove or move items
 
-1. Outside combat, open **Inventory**. Type part of a name or an internal ID. Combine the text with a category, then select the exact result. Clear both filters to browse again.
-2. Check the stash count. Type a quantity or use the steps of 1, 100 or 1,000. For example, to add 100 to a stack of 12, enter **100** and look for **112** in the preview.
-3. Choose **Add to stash** or **Remove from stash**. Check the result, then apply. Stack additions allow a resulting count of up to 10,000. Equipment additions allow up to 100 pieces per operation. Other item restrictions can apply.
-4. If there are too few eligible copies, removal leaves the stash unchanged. Equipped and modified gear are protected. To move ordinary items instead, open **Storage tools**, select the member and choose **Move to stash** or **Move to member**. Check the selected inventory before **Sort items** or **Compress slots**.
+Open **Inventory → Clear**, choose a category, and enter part of a name, internal ID or GUID. Let the index finish. Select a result and check its quantity, destination and restrictions. The catalogue can include entries you cannot safely create. For worked examples, including Wintertide Bulwark, see [Inventory](Inventory.md). Start with a single copy.
 
 **Add copper** and **Remove copper** use the same quantity field. Confirm the new balance, especially after using large item steps.
 
@@ -168,6 +172,12 @@ Open **Toolkit → Banter & dialogue**. Both companion options start off. Enable
 - **All Companion Comments** lets eligible companions speak in written order in supported scenes. When only one companion qualifies, the option adds no extra lines. Deadfire keeps its selection rules for alternate lines by one speaker, scripted branches and choices with different outcomes. Turning it off lets the current line finish.
 - **Dialogue checks** can lower selected positive skill or attribute targets by one to three points. Choose **Preview changes → Save and enable** before the conversation. Story flags, negative or complex expressions and scripted interactions keep their original rules. **Disable check changes** affects future checks. Use **Preview recovery → Reload checkpoint** to return to the earlier save and discard later choices.
 
+### Remember walking or running
+
+Open **Captain’s tools → Exploration and camera** and enable **Remember Walk Toggle**. It starts off. Select the party members you want to change and use Deadfire’s usual **Walk Toggle**. After loading, the Toolkit restores each member’s last choice outside combat. It never forces walking during combat.
+
+The Toolkit keeps these choices on this PC, separately for each campaign and party member. A later choice also applies when you load an older save from the same campaign. Save files and key assignments stay unchanged.
+
 ### Profiles, shortcuts and rules
 
 On pages with a draft, **Apply & save** commits settings and **Cancel** discards pending changes. Keep a manual save before adjusting rules that change future progress.
@@ -200,6 +210,6 @@ Under **Shortcut keys**, enable **Gameplay shortcuts** to use **Ctrl+Alt** plus 
 - **Globals** — Search by variable name. Check the stored value and description. Enter a signed integer, then choose **Preview Edit**. A preset flag can take effect when the relevant content initializes. Restoring a variable’s initial value cannot undo scripts that already ran.
 - **Console** — Enter one Deadfire command and its arguments. Choose **Preview Command** and check the effects and recovery scope. **IRoll20s** previews a cheat toggle. Other commands use a save checkpoint.
 - **Achievements** — **Enable Cheats** and **Disable Cheats** control command access. **Enable Reporting** and **Disable Reporting** change achievement reporting separately. Deadfire can record local progress while reporting is off and may sync it later. Undo changes the setting. It cannot revoke awards. Storefront delivery remains unverified.
-- **Rules** — Check difficulty, scaling, upward scaling and Trial of Iron status. Eligible sessions offer controls for ending Expert Mode and adjusting Wael’s Challenge. Use **New Game** for initial Expert Mode, Trial of Iron, Magran’s Fires and Berath’s Blessings choices.
+- **Rules** — Check difficulty, scaling, upward scaling and Trial of Iron status. Eligible sessions offer controls for switching Expert Mode in either direction and adjusting Wael’s Challenge. Pause achievement reporting before enabling Expert Mode here. Use **New Game** for initial Expert Mode, Trial of Iron, Magran’s Fires and Berath’s Blessings choices.
 
 [Save recovery](Save-Recovery.md) · [Troubleshooting](Troubleshooting.md) · [Compatibility and limits](Compatibility.md) · [Using both loaders](Coexistence.md)

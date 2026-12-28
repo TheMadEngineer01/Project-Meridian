@@ -24,8 +24,19 @@ namespace UnityConsole.Reforged.Deadfire
             }
             internal PartyMember Owner { get; }
             internal Inventory Container { get; }
-            internal string Name { get; }
+            internal string Name { get; private set; }
+
+            internal void Distinguish()
+            {
+                var stats = Owner.GetComponent<CharacterStats>();
+                string title = stats == null ? null : stats.CharacterClassTitle + " " + stats.Level;
+                Name = RecipientLabel(Name, title, Owner.GetInstanceID());
+            }
         }
+
+        // Names are for presentation only. The live component ID is stable across a party reorder.
+        private static string RecipientLabel(string name, string title, int instance) =>
+            name + (string.IsNullOrWhiteSpace(title) ? "" : " · " + title) + " #" + instance.ToString("X");
 
         internal sealed class TransferPreview
         {
@@ -72,6 +83,9 @@ namespace UnityConsole.Reforged.Deadfire
                 if (inventory)
                     rows.Add(new PersonalInventory(member, inventory));
             }
+            foreach (var names in rows.GroupBy(r => r.Name, StringComparer.OrdinalIgnoreCase))
+                if (names.Count() > 1)
+                    foreach (var row in names) row.Distinguish();
             return rows;
         }
 

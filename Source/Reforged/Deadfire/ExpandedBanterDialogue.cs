@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace UnityConsole.Reforged.Deadfire
 {
-    internal static class ExpandedBanterDialogue
+    internal static partial class ExpandedBanterDialogue
     {
         private const string PatchOwner = "unityconsole.reforged.dialoguechecks";
         private static readonly Harmony Patcher = new Harmony(PatchOwner);
@@ -42,6 +42,7 @@ namespace UnityConsole.Reforged.Deadfire
             {
                 foreach (MethodInfo target in Targets)
                     Patcher.Patch(target, transpiler: new HarmonyMethod(typeof(ExpandedBanterDialogue), nameof(PatchExpression)));
+                InstallInsights();
                 Available = true;
             }
             catch (Exception error)
@@ -54,6 +55,7 @@ namespace UnityConsole.Reforged.Deadfire
         internal static void Shutdown()
         {
             Disable();
+            RemoveInsights();
             Available = false;
             foreach (MethodInfo target in Targets)
             {
@@ -111,12 +113,29 @@ namespace UnityConsole.Reforged.Deadfire
         private static ConditionalExpression AdjustExpression(ConditionalExpression expression, FlowChart chart,
             FlowChartNode node, FlowChartPlayer flowPlayer)
         {
+            if (node is TalkNode talk && (switches & Insight.Reserve) != 0 && CurrentSession)
+                return ExpandedBanterComments.ReserveExpression(expression, chart, talk, flowPlayer);
             if (expression?.Components == null || !(node is PlayerResponseNode) ||
                 !(chart is Conversation) || flowPlayer == null || flowPlayer.Completed ||
                 flowPlayer.FlowChartDisplayMode != FlowChartPlayer.DisplayMode.Conversation ||
                 !ReferenceEquals(chart, flowPlayer.CurrentFlowChart) ||
-                !Enabled || !IsFlatAnd(expression))
+                (!Enabled && !AssistEnabled) || !IsFlatAnd(expression))
                 return expression;
+
+            // The broad pass switches are for a single, positive, player-only
+            // predicate. Never drop a second condition or substitute an actor.
+            if (AssistEnabled && expression.Components.Count == 1 &&
+                CanPass((ConditionalCall)expression.Components[0]))
+            {
+                return new ConditionalExpression
+                {
+                    Operator = LogicalOperator.And,
+                    Components = new List<ExpressionComponent> {
+                        new ConditionalCall("Boolean AlwaysTrue()", new List<string>()) { Operator = LogicalOperator.And }
+                    }
+                };
+            }
+            if (!Enabled) return expression;
 
             List<ExpressionComponent> revised = null;
             for (int index = 0; index < expression.Components.Count; index++)

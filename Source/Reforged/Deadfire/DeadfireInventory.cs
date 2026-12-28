@@ -14,7 +14,17 @@ namespace UnityConsole.Reforged.Deadfire
         Consumables,
         Ingredients,
         Weapons,
-        Armor
+        Armor,
+        Shields,
+        Accessories,
+        Capes,
+        Unique,
+        Soulbound,
+        Artifacts,
+        Quest,
+        Ship,
+        Other,
+        Advanced
     }
 
     internal sealed class DeadfireInventoryItem
@@ -62,7 +72,6 @@ namespace UnityConsole.Reforged.Deadfire
         private static readonly PropertyInfo GrantingProficiency = typeof(Equippable)
             .GetProperty("IsGrantingProficiencyAbility", BindingFlags.Instance | BindingFlags.NonPublic);
 
-        private static List<ItemGameData> eligibleItems;
         private static bool changing;
         private static EditUndo lastUndo;
 
@@ -124,31 +133,7 @@ namespace UnityConsole.Reforged.Deadfire
             if (limit <= 0 || !TryGetStash(out StashInventory stash))
                 return Array.Empty<DeadfireInventoryItem>();
 
-            string filter = query?.Trim();
-            CompareInfo comparison = CultureInfo.CurrentCulture.CompareInfo;
-            var matches = new List<DeadfireInventoryItem>();
-            foreach (ItemGameData data in GetCatalog())
-            {
-                DeadfireInventoryCategory itemCategory = GetCategory(data.FilterType);
-                if (category != DeadfireInventoryCategory.All && category != itemCategory)
-                    continue;
-
-                string name = data.GetDisplayName();
-                if (string.IsNullOrWhiteSpace(name) || !Matches(data, name, filter, comparison))
-                    continue;
-
-                if (ReadQuantity(stash, data) >= 0)
-                    matches.Add(new DeadfireInventoryItem(data.ID, name, itemCategory));
-            }
-
-            matches.Sort((left, right) =>
-            {
-                int order = comparison.Compare(left.Name, right.Name, CompareOptions.IgnoreCase);
-                return order != 0 ? order : left.ItemId.CompareTo(right.ItemId);
-            });
-            if (matches.Count > limit)
-                matches.RemoveRange(limit, matches.Count - limit);
-            return matches.AsReadOnly();
+            return SearchCatalog(query, limit, category);
         }
 
         // Zero means an eligible item is absent. A negative result means its quantity is unavailable.
@@ -157,7 +142,8 @@ namespace UnityConsole.Reforged.Deadfire
             if (itemId == Guid.Empty || !TryGetStash(out StashInventory stash))
                 return -1;
             ItemGameData data = ResourceManager.GetGameDataObject<ItemGameData>(itemId);
-            return IsEligible(data) ? ReadQuantity(stash, data) : -1;
+            return IsEligible(data) ? ReadQuantity(stash, data) :
+                data != null && Entry(itemId) != null ? TotalStored(stash, itemId) : -1;
         }
 
         internal static bool TryChange(Guid itemId, int delta, out string error)
@@ -464,38 +450,6 @@ namespace UnityConsole.Reforged.Deadfire
             PlayerInventory inventory = player == null ? null : player.Inventory;
             stash = inventory == null ? null : inventory.StashInventory;
             return stash != null;
-        }
-
-        private static List<ItemGameData> GetCatalog()
-        {
-            if (eligibleItems == null)
-            {
-                var items = new List<ItemGameData>();
-                ResourceManager.GetGameDataObjects(items);
-                items.RemoveAll(item => !IsEligible(item));
-                eligibleItems = items;
-            }
-            return eligibleItems;
-        }
-
-        private static bool Matches(ItemGameData data, string name, string filter, CompareInfo comparison)
-        {
-            return string.IsNullOrEmpty(filter) ||
-                comparison.IndexOf(name, filter, CompareOptions.IgnoreCase) >= 0 ||
-                data.DebugName?.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                data.ID.ToString("D").IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0;
-        }
-
-        private static DeadfireInventoryCategory GetCategory(ItemFilter itemFilter)
-        {
-            switch (itemFilter)
-            {
-                case ItemFilter.Consumables: return DeadfireInventoryCategory.Consumables;
-                case ItemFilter.Ingredients: return DeadfireInventoryCategory.Ingredients;
-                case ItemFilter.Weapons: return DeadfireInventoryCategory.Weapons;
-                case ItemFilter.Armor: return DeadfireInventoryCategory.Armor;
-                default: return DeadfireInventoryCategory.All;
-            }
         }
 
         private static bool IsEligible(ItemGameData data)

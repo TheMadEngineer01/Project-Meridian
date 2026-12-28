@@ -8,7 +8,7 @@ namespace UnityConsole.Reforged.UI
 
     public sealed partial class OverlayWindow : MonoBehaviour
     {
-        private enum Control { Overview, Party, Inventory, Ship, Enchantments, Travel, Story, Toolkit, Opacity, MoveWindow, Close }
+        private enum Control { Overview, Party, Inventory, Ship, Enchantments, Travel, Story, Toolkit, Extensions, Opacity, MoveWindow, Close, WindowSettings, Minimize, Maximize, Search, Pin, Filter }
 
         private sealed class HelpTopic
         {
@@ -32,29 +32,36 @@ namespace UnityConsole.Reforged.UI
         {
             new HelpTopic("overlay.overview", "Overview", "Shows the current Deadfire session and combat mode."),
             new HelpTopic("overlay.party", "Party", "View the active party and preview supported character edits."),
-            new HelpTopic("overlay.inventory", "Inventory", "Find ordinary items and manage their quantities in the party stash."),
+            new HelpTopic("overlay.inventory", "Inventory", "Search by name, item ID or GUID. Review the destination, quantity and safeguards before applying."),
             new HelpTopic("overlay.ship", "Ship", "Manage crew injuries and the active ship's ammunition, medicine, and repair supply capacities."),
             new HelpTopic("overlay.enchantments", "Enchantments", "Inspect compatible enchantment branches and preview adding them to a specific owned item."),
             new HelpTopic("overlay.travel", "Travel", "Choose a destination and exact entrance. Reforged creates a separate save checkpoint before travel."),
             new HelpTopic("overlay.story", "Story", "Inspect game variables, preview edits, and restore their pre-change checkpoints."),
             new HelpTopic("overlay.toolkit", "Toolkit", "Change Reforged preferences and use the additional gameplay tools."),
+            new HelpTopic("captain.extensions", "Captain’s tools", "Search the toolkit and open additional tools."),
             new HelpTopic("overlay.opacity", "Window Opacity", "Drag the slider, or select it and use Left and Right to adjust transparency. Reforged remembers the setting."),
             new HelpTopic("overlay.move", "Move Window", "Use the arrow keys or D-pad to reposition this window. Confirm or go back to finish. Reforged remembers the new position."),
-            new HelpTopic("overlay.close", "Close", "Closes Reforged and returns control to Deadfire.")
+            new HelpTopic("overlay.close", "Close", "Closes Reforged and returns control to Deadfire."),
+            new HelpTopic("captain.settings", "Window settings", "Choose a language, adjust the window and game interface, or change key bindings."),
+            new HelpTopic("captain.minimize", "Minimize", "Collapse the window without applying any pending edits. Restore to return to this page."),
+            new HelpTopic("captain.maximize", "Maximize", "Fit the window to the available display. Restore recalls the previous size and position."),
+            new HelpTopic("captain.search", "Search", "Filter sections or press Enter to search the toolkit. Escape clears the search."),
+            new HelpTopic("captain.pin", "Pin or unpin", "Keep this section at the top of the sidebar across sessions and languages."),
+            new HelpTopic("captain.filter", "Favorites", "Show only pinned sections. The active section stays visible.")
         };
 
         private const int WindowId = 0x55435201;
         private const float Edge = 12f;
         private const float MoveStep = 24f;
         private const float MinimumOpacity = 0.20f;
-        private static readonly Color Background = new Color32(19, 23, 31, 255);
-        private static readonly Color Border = new Color32(73, 89, 108, 255);
-        private static readonly Color Surface = new Color32(28, 35, 46, 255);
-        private static readonly Color Panel = new Color32(37, 47, 62, 255);
-        private static readonly Color Selection = new Color32(64, 84, 102, 255);
-        private static readonly Color Accent = new Color32(157, 211, 204, 255);
-        private static readonly Color Text = new Color32(236, 242, 247, 255);
-        private static readonly Color Muted = new Color32(186, 200, 212, 255);
+        private static readonly Color Background = new Color32(3, 23, 40, 255);
+        private static readonly Color Border = new Color32(136, 163, 177, 255);
+        private static readonly Color Surface = new Color32(8, 31, 49, 255);
+        private static readonly Color Panel = new Color32(18, 47, 66, 255);
+        private static readonly Color Selection = new Color32(28, 83, 97, 255);
+        private static readonly Color Accent = new Color32(112, 237, 234, 255);
+        private static readonly Color Text = new Color32(248, 240, 224, 255);
+        private static readonly Color Muted = new Color32(189, 211, 218, 255);
 
         private Action<Vector2> persistPosition;
         private Action<float> persistOpacity;
@@ -105,6 +112,13 @@ namespace UnityConsole.Reforged.UI
         {
             get
             {
+                if (!moving && !adjustingOpacity && captainHelp != null)
+                    return captainHelp;
+                if (!moving && !adjustingOpacity && (captainSettings || captainTyping || captainMinimized))
+                    return Topics[(int)(captainSettings ? Control.WindowSettings : captainTyping ? Control.Search : Control.Minimize)];
+                if (!moving && !adjustingOpacity && section == Control.Extensions && extensionTopic != null &&
+                    (!pointerHelp || !hovered.HasValue))
+                    return extensionTopic;
                 if (!moving && !adjustingOpacity && section == Control.Party && (!pointerHelp || !hovered.HasValue) &&
                     CharacterHelp != null)
                     return CharacterHelp;
@@ -153,6 +167,9 @@ namespace UnityConsole.Reforged.UI
                 : Mathf.Clamp(initialOpacity, MinimumOpacity, 1f);
             savedPosition = initialPosition;
             LoadAppearance();
+            LoadCaptainKeys();
+            LoadDeckPreferences();
+            InitializeExploration();
             initialized = true;
         }
 
@@ -174,6 +191,7 @@ namespace UnityConsole.Reforged.UI
                     RefreshTravel();
                 if (section == Control.Story)
                     RefreshStory();
+                if (section == Control.Extensions) EnterExtensions(null);
                 SetScreenBounds();
                 setGameplayBlocked(true);
                 focused = section;
@@ -206,6 +224,8 @@ namespace UnityConsole.Reforged.UI
             ExitTravelControls();
             ExitStoryControls();
             if (section == Control.Toolkit) OpenTool(Tool.Home);
+            if (section == Control.Extensions) ExitExtensions();
+            CloseDeck();
             try
             {
                 SavePosition();
@@ -230,11 +250,15 @@ namespace UnityConsole.Reforged.UI
                 Move(direction);
                 return;
             }
+            if (NavigateDeck(direction))
+                return;
+            if (section == Control.Extensions && NavigateExtensions(direction))
+                return;
             if (section == Control.Party && NavigateCharacter(direction))
                 return;
             if (section == Control.Inventory && NavigateInventory(direction))
                 return;
-            if (section == Control.Ship && NavigateShip(direction))
+            if (section == Control.Ship && NavigateCaptainShip(direction))
                 return;
             if (section == Control.Enchantments && NavigateEnchantments(direction))
                 return;
@@ -247,19 +271,15 @@ namespace UnityConsole.Reforged.UI
 
             switch (direction)
             {
-                case OverlayNavigation.Up:
-                    focused = (Control)(((int)focused + Topics.Length - 1) % Topics.Length);
-                    break;
-                case OverlayNavigation.Down:
-                    focused = (Control)(((int)focused + 1) % Topics.Length);
-                    break;
+                case OverlayNavigation.Up: StepDeckFocus(-1); break;
+                case OverlayNavigation.Down: StepDeckFocus(1); break;
                 case OverlayNavigation.Left:
                 case OverlayNavigation.PreviousCategory:
-                    Activate(section == Control.Overview ? Control.Toolkit : section - 1);
+                    Activate(section == Control.Overview ? Control.Extensions : section - 1);
                     break;
                 case OverlayNavigation.Right:
                 case OverlayNavigation.NextCategory:
-                    Activate(section == Control.Toolkit ? Control.Overview : section + 1);
+                    Activate(section == Control.Extensions ? Control.Overview : section + 1);
                     break;
                 case OverlayNavigation.Accept:
                     Activate(focused);
@@ -295,6 +315,9 @@ namespace UnityConsole.Reforged.UI
 
         private void OnDisable()
         {
+            ReleaseCaptainArt();
+            ResetNativeInterface();
+            if (refreshAnchors >= 0) RefreshNativeAnchors();
             StopCharacterBackgroundActions();
             Close();
         }
@@ -307,7 +330,10 @@ namespace UnityConsole.Reforged.UI
             if (section == Control.Inventory)
                 RefreshInventoryQuantity();
             if (section == Control.Ship)
+            {
                 RefreshShip();
+                ReadCaptainShip();
+            }
             nextRefresh = Time.unscaledTime + 0.25f;
         }
 
@@ -333,6 +359,7 @@ namespace UnityConsole.Reforged.UI
 
         private void Activate(Control control)
         {
+            if (ActivateDeck(control)) return;
             focused = control;
             if (adjustingOpacity && control != Control.Opacity)
             {
@@ -340,6 +367,10 @@ namespace UnityConsole.Reforged.UI
                 SaveOpacity();
             }
             ExitCharacterControls();
+            if (section == Control.Extensions) ExitExtensions();
+            extensionTopic = null;
+            deckShipDetail = false;
+            deckShipFocus = -1;
             ExitInventoryControls();
             ExitShipControls();
             ExitEnchantmentControls();
@@ -363,6 +394,7 @@ namespace UnityConsole.Reforged.UI
                 case Control.Ship:
                     section = control;
                     RefreshShip();
+                    ReadCaptainShip();
                     break;
                 case Control.Enchantments:
                     section = control;
@@ -376,23 +408,10 @@ namespace UnityConsole.Reforged.UI
                     section = control;
                     RefreshStory();
                     break;
-                case Control.Opacity:
-                    if (moving)
-                    {
-                        moving = false;
-                        SavePosition();
-                    }
-                    adjustingOpacity = !adjustingOpacity;
-                    if (!adjustingOpacity)
-                        SaveOpacity();
-                    break;
-                case Control.MoveWindow:
-                    moving = !moving;
-                    if (!moving)
-                        SavePosition();
-                    break;
-                case Control.Close:
-                    Close();
+                case Control.Extensions:
+                    section = control;
+                    EnterExtensions(extensionQuery);
+                    extensionQuery = null;
                     break;
             }
         }
@@ -408,6 +427,14 @@ namespace UnityConsole.Reforged.UI
             Vector2 origin = savedPosition;
             if (float.IsNaN(origin.x) || float.IsNaN(origin.y) || float.IsInfinity(origin.x) || float.IsInfinity(origin.y))
                 origin = new Vector2((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f);
+            if (captainMaximized)
+            {
+                width = availableWidth;
+                height = availableHeight;
+                origin = new Vector2(Edge, Edge);
+            }
+            if (captainMinimized)
+                height = DeckHeader * effectiveScale;
             bounds = Clamp(new Rect(origin.x, origin.y, width, height));
         }
 
@@ -490,14 +517,26 @@ namespace UnityConsole.Reforged.UI
 
             Vector3 raw = Input.mousePosition;
             var pointer = new Vector2(raw.x, Screen.height - raw.y);
-            if (UpdateResize(pointer))
+            if (!captainMaximized && !captainMinimized && UpdateResize(pointer))
                 return;
             var header = new Rect(bounds.x + effectiveScale, bounds.y + effectiveScale,
-                bounds.width - 61f * effectiveScale, 47f * effectiveScale);
+                bounds.width - DeckCommands * effectiveScale, (DeckHeader - 2f) * effectiveScale);
             if (!moving && Input.GetMouseButtonDown(0) && header.Contains(pointer))
             {
                 dragOffset = pointer - bounds.position;
                 dragging = true;
+            }
+            if (dragging && captainMaximized && (pointer - bounds.position - dragOffset).sqrMagnitude > 16f)
+            {
+                float fraction = dragOffset.x / bounds.width;
+                captainMaximized = false;
+                SetScreenBounds();
+                dragOffset.x = fraction * bounds.width;
+            }
+            if (captainMaximized)
+            {
+                if (!Input.GetMouseButton(0)) dragging = false;
+                return;
             }
             if (!dragging)
                 return;
@@ -525,6 +564,14 @@ namespace UnityConsole.Reforged.UI
                         UpdateInventoryEditorFocus(false);
                     if (CanShow(DeadfireParty.ReadState()))
                         DrawLauncher();
+                    if (walkNotice != null && Time.unscaledTime < nextWalkNotice)
+                    {
+                        float width = Mathf.Min(565, Screen.width - 30);
+                        Rect message = new Rect((Screen.width - width) / 2, 36, width, 75);
+                        Fill(message, Surface);
+                        GUI.Label(message, walkNotice, helpStyle);
+                    }
+                    DrawLootNotice();
                     return;
                 }
                 SetScreenBounds();
@@ -534,7 +581,9 @@ namespace UnityConsole.Reforged.UI
                     input == EventType.MouseDown || input == EventType.ScrollWheel)
                     pointerHelp = true;
                 lastPointer = pointer;
-                if ((input == EventType.KeyDown || input == EventType.KeyUp) && IsNavigationKey(Event.current.keyCode) &&
+                CaptureCaptainKey(Event.current);
+                if ((!captainTyping || Event.current.keyCode == KeyCode.Escape || Event.current.keyCode == KeyCode.Return) &&
+                    (input == EventType.KeyDown || input == EventType.KeyUp) && IsNavigationKey(Event.current.keyCode) &&
                     !InventoryUsesTextNavigation(Event.current.keyCode) && !StoryUsesTextNavigation(Event.current.keyCode) &&
                     !(focusingCharacterValue && (Event.current.keyCode == KeyCode.LeftArrow || Event.current.keyCode == KeyCode.RightArrow)) &&
                     !TravelUsesTextNavigation(Event.current.keyCode) && !EditingToolkit)
@@ -572,132 +621,6 @@ namespace UnityConsole.Reforged.UI
             if (GUI.Button(rect, new GUIContent(L("overlay.launch", "Open Reforged"),
                 L("overlay.launch.help", "Open Unity Console: Reforged")), buttonStyle))
                 requestLaunch();
-        }
-
-        private void DrawWindow(int id)
-        {
-            float width = bounds.width / effectiveScale;
-            float height = bounds.height / effectiveScale;
-            float navWidth = Mathf.Clamp(width * 0.25f, 105f, 169f);
-            float maximumHelpHeight = Mathf.Min(138f, height - 370f);
-            float helpHeight = Mathf.Clamp(height * 0.28f * textScale, 86f, maximumHelpHeight);
-            float contentHeight = height - helpHeight - 72f;
-            var main = new Rect(navWidth + 26f, 60f, width - navWidth - 38f, contentHeight);
-            var help = new Rect(12f, height - helpHeight, width - 24f, helpHeight - 12f);
-
-            Fill(new Rect(0, 0, width, height), Border);
-            Fill(new Rect(1, 1, width - 2f, height - 2f), Background);
-            Fill(new Rect(1, 1, width - 2f, 48f), Surface);
-            Fill(new Rect(1, 48f, width - 2f, 1f), Border);
-            GUI.Label(new Rect(16, 4, width - 82f, 40f), "Unity Console: Reforged 2.0.0", titleStyle);
-
-            hovered = null;
-            DrawControl(new Rect(width - 53f, 9f, 42f, 31f), Control.Close, "×");
-            DrawNavigation(new Rect(12f, main.y, navWidth, main.height));
-            if (!IsOpen)
-            {
-                if (nextInventoryEditor != null)
-                    UpdateInventoryEditorFocus(false);
-                return;
-            }
-
-            Fill(main, Surface);
-            if (section == Control.Party)
-                DrawParty(main);
-            else if (section == Control.Inventory)
-                DrawInventory(main);
-            else if (section == Control.Ship)
-                DrawShip(main);
-            else if (section == Control.Enchantments)
-                DrawEnchantments(main);
-            else if (section == Control.Travel)
-                DrawTravel(main);
-            else if (section == Control.Story)
-                DrawStory(main);
-            else if (section == Control.Toolkit)
-                DrawToolkit(main);
-            else
-                DrawOverview(main);
-            if (section == Control.Inventory || nextInventoryEditor != null)
-                UpdateInventoryEditorFocus(section == Control.Inventory && IsInventoryReady);
-
-            Fill(help, Panel);
-            Fill(new Rect(help.x, help.y, 3f, help.height), Accent);
-            HelpTopic topic = Topic;
-            GUI.Label(new Rect(help.x + 13, help.y + 8, help.width - 23, 22f), topic.Name, headingStyle);
-            GUI.Label(new Rect(help.x + 13, help.y + 32, help.width - 23, help.height - 37), topic.Description, helpStyle);
-            DrawResizeGrip(width, height);
-        }
-
-        private void DrawNavigation(Rect area)
-        {
-            const float rowStep = 34f;
-            const float opacityHeight = 41f;
-            float height = Mathf.Max(32f, area.height - 36f);
-            float contentHeight = (int)Control.Opacity * rowStep + opacityHeight;
-            float contentWidth = area.width - (height < contentHeight ? 16f : 0f);
-            if (!pointerHelp && focused <= Control.Opacity)
-            {
-                float row = (int)focused * rowStep;
-                float rowHeight = focused == Control.Opacity ? opacityHeight : 29f;
-                navigationScroll.y = Mathf.Clamp(navigationScroll.y, Mathf.Max(0f, row + rowHeight - height), row);
-            }
-
-            navigationScroll = GUI.BeginScrollView(new Rect(area.x, area.y, area.width, height), navigationScroll,
-                new Rect(0f, 0f, contentWidth, contentHeight));
-            try
-            {
-                for (int index = 0; index < (int)Control.Opacity; index++)
-                    DrawControl(new Rect(0f, index * rowStep, contentWidth, 29f), (Control)index, Topics[index].Name);
-                DrawOpacity(new Rect(0f, (int)Control.Opacity * rowStep, contentWidth, opacityHeight));
-            }
-            finally { GUI.EndScrollView(); }
-            DrawControl(new Rect(area.x, area.y + height + 6f, area.width, 29f), Control.MoveWindow,
-                moving ? L("overlay.move.finish", "Finish Moving") : Topics[(int)Control.MoveWindow].Name);
-        }
-
-        private void DrawOpacity(Rect area)
-        {
-            if (area.Contains(Event.current.mousePosition))
-                hovered = Control.Opacity;
-            bool selected = adjustingOpacity || !pointerHelp && focused == Control.Opacity;
-            Fill(area, selected ? Selection : Surface);
-            GUI.Label(new Rect(area.x + 10f, area.y + 1f, area.width - 20f, 22f),
-                L("overlay.opacity.value", "Opacity {0}%", Mathf.RoundToInt(opacity * 100f)), bodyStyle);
-            float value = GUI.HorizontalSlider(new Rect(area.x + 11f, area.y + 26f, area.width - 22f, 12f),
-                opacity, MinimumOpacity, 1f);
-            if (!Mathf.Approximately(value, opacity))
-                SetOpacity(value);
-        }
-
-        private void DrawControl(Rect rect, Control control, string label)
-        {
-            bool selected = control == section || control == Control.MoveWindow && moving;
-            bool hover = rect.Contains(Event.current.mousePosition);
-            if (hover)
-                hovered = control;
-            Fill(rect, hover || selected || (!pointerHelp && focused == control) ? Selection : Surface);
-            if (selected || (!pointerHelp && focused == control))
-                Fill(new Rect(rect.x, rect.y, 3f, rect.height), Accent);
-            if (GUI.Button(rect, new GUIContent(label, Topics[(int)control].Name), buttonStyle))
-                Activate(control);
-        }
-
-        private void DrawOverview(Rect area)
-        {
-            GUI.Label(new Rect(area.x + 14, area.y + 12, area.width - 28f, 28f),
-                L("overview.session", "Deadfire session"), headingStyle);
-            string session = snapshot != null && snapshot.State == DeadfirePartyState.Ready ?
-                L("overview.loaded", "Game loaded") : L("overview.menu", "Main menu");
-            GUI.Label(new Rect(area.x + 14, area.y + 50, area.width - 28f, 28f), session, bodyStyle);
-            if (snapshot == null || snapshot.State != DeadfirePartyState.Ready)
-                return;
-            string mode = snapshot.Mode == DeadfireCombatMode.TurnBased ? L("overview.turn-based", "Turn-based") :
-                snapshot.Mode == DeadfireCombatMode.RealTimeWithPause ? L("overview.real-time", "Real-time with pause") :
-                    L("overview.mode-unavailable", "Combat mode unavailable");
-            GUI.Label(new Rect(area.x + 14, area.y + 78, area.width - 28f, 28f), mode, mutedStyle);
-            GUI.Label(new Rect(area.x + 14, area.y + 106, area.width - 28f, 28f),
-                snapshot.InCombat ? L("overview.in-combat", "Combat active") : L("overview.out-of-combat", "Outside combat"), mutedStyle);
         }
 
         private void DrawParty(Rect area)
@@ -785,6 +708,7 @@ namespace UnityConsole.Reforged.UI
             styledTextScale = textScale;
             styledForChinese = OverlayLocalization.ChineseFontNeeded;
             compactStoryButton = null;
+            deckHeading = deckButton = null;
             windowStyle = new GUIStyle { padding = new RectOffset(), margin = new RectOffset(), border = new RectOffset() };
             titleStyle = Label(21, Text, FontStyle.Bold);
             headingStyle = Label(16, Accent, FontStyle.Bold);

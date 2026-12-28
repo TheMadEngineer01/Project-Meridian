@@ -18,8 +18,25 @@ namespace UnityConsole.Reforged.UI
             return OverlayLocalization.Text(key, english, args);
         }
 
+        // Nine legacy button renderers use fixed rectangles. Bound measurement to the
+        // visible caption, never a whole catalogue or cached game state. Keep the help
+        // topic in the selected language even if only the short original caption fits.
+        private static string LocalAction(string label, Rect area, GUIStyle style)
+        {
+            string translated = LocalAction(label);
+            if (translated == label || string.IsNullOrEmpty(translated)) return translated;
+            var content = new GUIContent(translated);
+            Vector2 measured = style.CalcSize(content);
+            if (measured.x <= area.width && measured.y <= area.height) return translated;
+            if (style.wordWrap && area.width > 0 && style.CalcHeight(content, area.width) <= area.height)
+                return translated;
+            return label;
+        }
+
         private static string LocalAction(string label)
         {
+            // The native English captions include short forms chosen for each control.
+            if (OverlayLocalization.Effective == "en") return label;
             switch (label)
             {
                 case "Apply": return L("action.apply", label);
@@ -37,6 +54,79 @@ namespace UnityConsole.Reforged.UI
                 case "Undo": return L("action.undo", label);
                 case "On": return L("action.on", label);
                 case "Off": return L("action.off", label);
+                // These are button captions, never names of game objects or user text.
+                // Resolve known literals directly, without looking up HelpTopic.Name here.
+                case "Equipment inspector": return L("enchant.inspector.name", "Equipment inspector");
+                case "Add Branch": return L("enchant.branch.add.name", "Add branch");
+                case "Add Both Branches": return L("enchant.pair.add.name", "Add both branches");
+                case "Inventory": return L("overlay.inventory.name", "Inventory");
+                case "Restore checkpoint": return L("character.restore.name", "Restore checkpoint");
+                case "Save Pre-Boarding Checkpoint": return L("ship.boarding.checkpoint.name", "Save Pre-Boarding Checkpoint");
+                case "Restore Allies & Neutrals": return L("ship.boarding.restore.name", "Restore Allies & Neutrals");
+                case "Heal Wounded": return L("ship.boarding.heal.name", "Heal Wounded");
+                case "Revive Fallen": return L("ship.boarding.revive.name", "Revive Fallen");
+                case "Clear Afflictions": return L("ship.boarding.cleanse.name", "Clear Afflictions");
+                case "Feed and Water Crew": return L("ship.crew.provision.name", "Feed and Water Crew");
+                case "Add 10 Sailor Tales": return L("ship.crew.tales.name", "Add 10 Sailor Tales");
+                case "Reset Training": return L("ship.crew.reset.name", "Reset Training");
+                case "Add 100 Crew XP": return L("ship.crew.experience.name", "Add 100 Crew XP");
+                case "Acquire Ship": return L("ship.vessel.acquire.name", "Acquire Ship");
+                case "Add to Stash": return L("ship.gear.add.name", "Add to Stash");
+                case "Repair Hull and Sails": return L("ship.repair", "Repair Hull and Sails");
+                case "Refill Ammunition": return L("ship.duel.refill.name", "Refill Ammunition");
+                case "Heal Injured Crew": return L("ship.duel.crew.name", "Heal Injured Crew");
+                case "Enable Cheats": return L("story.cheats.enable.name", "Enable cheats");
+                case "Disable Cheats": return L("story.cheats.disable.name", "Disable cheats");
+                case "Enable Reporting": return L("story.achievements.enable.name", "Enable achievement reporting");
+                case "Disable Reporting": return L("story.achievements.disable.name", "Disable achievement reporting");
+                case "Preview Command": return L("story.console.run.name", "Preview command");
+                case "Preview Edit":
+                case "Preview edit": return L("story.global.edit.name", "Preview edit");
+                case "Restore initial": return L("story.global.reset.name", "Restore initial value");
+                case "Refresh nearby": return L("story.dialogue.refresh.name", "Refresh nearby speakers");
+                case "Undo Cheats": return L("story.cheats.undo.name", "Undo cheat setting");
+                case "Undo Reporting": return L("story.achievements.undo.name", "Undo achievement setting");
+                case "Undo debug": return L("story.dialogue.debug.undo.name", "Undo localization debugging");
+                case "Preview value": return L("travel.map.preview.name", "Preview map value");
+                case "Preview actors": return L("travel.map.actors.preview.name", "Preview actor action");
+                case "Undo value": return L("travel.map.undo.name", "Undo map value");
+                case "0.5× Slow": return "0.5× " + L("keys.slow", "Slow");
+                case "1× Normal": return "1× " + L("keys.normal", "Normal");
+                case "2× Fast": return "2× " + L("keys.fast", "Fast");
+                case "Branches": return L("caption.branches", "Branches");
+                case "Inspect in game": return L("caption.inspectInGame", "Inspect in game");
+                case "Remove spell": return L("caption.removeSpell", "Remove spell");
+                case "Dispositions": return L("caption.dispositions", "Dispositions");
+                case "Factions": return L("caption.factions", "Factions");
+                case "Companions": return L("caption.companions", "Companions");
+                case "Preview score": return L("caption.previewScore", "Preview score");
+                case "Move to stash": return L("caption.moveToStash", "Move to stash");
+                case "Move to member": return L("caption.moveToMember", "Move to member");
+                case "Sort items": return L("caption.sortItems", "Sort items");
+                case "Compress slots": return L("caption.compressSlots", "Compress slots");
+                case "Undo reorder": return L("caption.undoReorder", "Undo reorder");
+                case "Preview map reveal": return L("caption.previewMapReveal", "Preview map reveal");
+                case "Evaluate quest": return L("caption.evaluateQuest", "Evaluate quest");
+                case "Preview state": return L("caption.previewState", "Preview state");
+                case "Preview conversation": return L("caption.previewConversation", "Preview conversation");
+                case "Preset globals ›": return L("caption.presetGlobals", "Preset globals ›");
+                case "Pause": return L("keys.pause", "Pause");
+                case "Gameplay shortcuts · On": return L("keys.enabled", "Gameplay shortcuts") + " · " + L("action.on", "On");
+                case "Gameplay shortcuts · Off": return L("keys.enabled", "Gameplay shortcuts") + " · " + L("action.off", "Off");
+                case "Localization debug · On": return L("story.dialogue.debug.name", "Localization debugging") + " · " + L("action.on", "On");
+                case "Localization debug · Off": return L("story.dialogue.debug.name", "Localization debugging") + " · " + L("action.off", "Off");
+            }
+            // Rule buttons append a native value. Keep that value and any arrows verbatim.
+            if (label == null) return null;
+            int separator = label.IndexOf(" · ", StringComparison.Ordinal);
+            if (separator < 0) return label;
+            switch (label.Substring(0, separator))
+            {
+                case "Difficulty": return L("story.rules.difficulty.name", "Difficulty") + label.Substring(separator);
+                case "Scaling": return L("story.rules.scaling.name", "Level scaling") + label.Substring(separator);
+                case "Scale upwards": return L("story.rules.up.name", "Scale upwards") + label.Substring(separator);
+                case "Expert Mode": return L("story.rules.expert.name", "Expert Mode") + label.Substring(separator);
+                case "Wael's Challenge": return L("story.rules.wael.name", "Wael's Challenge") + label.Substring(separator);
                 default: return label;
             }
         }

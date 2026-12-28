@@ -71,8 +71,8 @@ namespace UnityConsole.Reforged.UI
 
         private void DrawBoardingRecovery(float left, float width)
         {
-            GUI.Label(new Rect(left, 6f, width, 25f), "Boarding recovery", headingStyle);
-            GUI.Label(new Rect(left, 32f, width, 29f), "Allied and neutral characters in this battle", helpStyle);
+            GUI.Label(new Rect(left, 6f, width, 25f), L("caption.boardingRecovery", "Boarding recovery"), headingStyle);
+            GUI.Label(new Rect(left, 32f, width, 29f), L("caption.alliedAndNeutralCharacters", "Allied and neutral characters in this battle"), helpStyle);
             DrawShipButton(new Rect(left, 62f, 172f, 28f), ShipControl.BoardingRestore, "Restore Allies & Neutrals");
             GUI.Label(new Rect(left + 181f, 62f, width - 181f, 28f), $"{boardingFormation.NeedsRecovery} eligible", helpStyle);
             DrawShipButton(new Rect(left, 97f, 172f, 28f), ShipControl.BoardingHeal, "Heal Wounded");

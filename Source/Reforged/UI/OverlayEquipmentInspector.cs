@@ -38,7 +38,7 @@ namespace UnityConsole.Reforged.UI
         private DeadfireTravelCheckpoint inspectorCheckpoint;
         private bool inspectorOpen, inspectorRestore;
         private string inspectorStatus, inspectorSoulbind;
-        private Vector2 inspectorScroll;
+        private Vector2 inspectorScroll, inspectorReview;
         private int inspectorIndex, inspectorAction, inspectorOption, inspectorLevel = 1, inspectorSlot, inspectorLevelCount;
 
         private HelpTopic InspectorHelp
@@ -57,7 +57,12 @@ namespace UnityConsole.Reforged.UI
         private InspectionRow InspectorItem => inspectorItems.Count == 0 ? null : inspectorItems[inspectorIndex];
         private InspectionAction InspectorAction => inspectorActions.Length == 0
             ? InspectionAction.RemoveModifier : inspectorActions[inspectorAction];
-        private bool InspectorSpell => inspectorActions.Length > 0 && InspectorAction == InspectionAction.EditSpell;
+        private readonly HashSet<Guid> intrinsicModifiers = new HashSet<Guid>();
+        private bool InspectorSelf => InspectorAction == InspectionAction.AdvanceSoulbind ||
+            InspectorAction == InspectionAction.CompleteSoulbind || InspectorAction == InspectionAction.TrimSpells ||
+            InspectorAction == InspectionAction.UnbindSoul || InspectorAction == InspectionAction.ClearAdded;
+        private bool InspectorSpell => inspectorActions.Length > 0 && (InspectorAction == InspectionAction.EditSpell ||
+            InspectorAction == InspectionAction.ExtendSpell || InspectorAction == InspectionAction.TrimSpells);
         private bool InspectorConfirming => inspectorPreview != null || inspectorRestore;
         private int InspectorSlotCount => Math.Max(1, inspectorSpells.Count +
             (inspectorSpells.Count < GlobalGameSettingsGameData.Instance.GrimoireMaxSpellsPerLevel ? 1 : 0));
@@ -70,6 +75,7 @@ namespace UnityConsole.Reforged.UI
                     case InspectionAction.AttachModifier:
                     case InspectionAction.RemoveModifier: return inspectorMods.Count;
                     case InspectionAction.CopyModifiers: return inspectorSources.Count;
+                    case InspectionAction.ExtendSpell:
                     case InspectionAction.EditSpell: return inspectorSpellOptions.Count;
                     default: return 0;
                 }
@@ -115,10 +121,26 @@ namespace UnityConsole.Reforged.UI
                     InspectionAction.RemoveModifier, InspectionAction.AttachModifier, InspectionAction.CopyModifiers
                 };
                 if (item.HasSoulbind)
+                {
                     actions.Add(InspectionAction.AdvanceSoulbind);
+                    actions.Add(InspectionAction.CompleteSoulbind);
+                    actions.Add(InspectionAction.UnbindSoul);
+                }
+                else actions.Add(InspectionAction.ClearAdded);
                 if (inspectorLevelCount > 0)
+                {
                     actions.Add(InspectionAction.EditSpell);
+                    actions.Add(InspectionAction.ExtendSpell);
+                    actions.Add(InspectionAction.TrimSpells);
+                }
                 inspectorActions = actions.ToArray();
+            }
+            intrinsicModifiers.Clear();
+            if (item != null)
+            {
+                var gear = Game.ResourceManager.GetGameDataObject<EquippableGameData>(item.DefinitionId);
+                if (gear?.EquippableComponent?.ItemModsIDs != null)
+                    foreach (Guid mod in gear.EquippableComponent.ItemModsIDs) intrinsicModifiers.Add(mod);
             }
             inspectorSoulbind = item?.HasSoulbind == true ? DeadfireEnchantments.InspectSoulbind(item.Id) : null;
             RefreshInspectorOptions();
@@ -144,6 +166,8 @@ namespace UnityConsole.Reforged.UI
                 case InspectionAction.CopyModifiers:
                     inspectorSources = inspectorItems.Where(item.CanCopyFrom).ToArray();
                     break;
+                case InspectionAction.TrimSpells:
+                case InspectionAction.ExtendSpell:
                 case InspectionAction.EditSpell:
                     inspectorSpells = DeadfireEnchantments.InspectSpells(id, inspectorLevel);
                     inspectorSlot = Math.Min(inspectorSlot, InspectorSlotCount - 1);
@@ -156,6 +180,11 @@ namespace UnityConsole.Reforged.UI
 
         private bool NavigateEquipmentInspector(OverlayNavigation direction)
         {
+            if (InspectorConfirming && (direction == OverlayNavigation.NextCategory || direction == OverlayNavigation.PreviousCategory))
+            {
+                inspectorReview.y = Mathf.Max(0f, inspectorReview.y + (direction == OverlayNavigation.NextCategory ? 60f : -60f));
+                return true;
+            }
             switch (direction)
             {
                 case OverlayNavigation.Back:
@@ -198,13 +227,13 @@ namespace UnityConsole.Reforged.UI
                 case InspectorControl.NextAction: return inspectorActions.Length > 1;
                 case InspectorControl.PreviousLevel: return InspectorSpell && inspectorLevel > 1;
                 case InspectorControl.NextLevel: return InspectorSpell && inspectorLevel < inspectorLevelCount;
-                case InspectorControl.PreviousSlot: return InspectorSpell && inspectorSlot > 0;
-                case InspectorControl.NextSlot: return InspectorSpell && inspectorSlot + 1 < InspectorSlotCount;
+                case InspectorControl.PreviousSlot: return InspectorAction == InspectionAction.EditSpell && inspectorSlot > 0;
+                case InspectorControl.NextSlot: return InspectorAction == InspectionAction.EditSpell && inspectorSlot + 1 < InspectorSlotCount;
                 case InspectorControl.PreviousOption:
                 case InspectorControl.NextOption: return InspectorOptionCount > 1;
                 case InspectorControl.Preview: return InspectorItem?.Quantity == 1 && !snapshot.InCombat && !DeadfireTravel.IsBusy &&
-                    (InspectorAction == InspectionAction.AdvanceSoulbind || InspectorOptionCount > 0);
-                case InspectorControl.RemoveSpell: return InspectorSpell && InspectorItem?.Quantity == 1 && !snapshot.InCombat &&
+                    (InspectorSelf || InspectorOptionCount > 0);
+                case InspectorControl.RemoveSpell: return InspectorAction == InspectionAction.EditSpell && InspectorItem?.Quantity == 1 && !snapshot.InCombat &&
                     !DeadfireTravel.IsBusy && inspectorSlot < inspectorSpells.Count;
                 case InspectorControl.Restore: return inspectorCheckpoint != null && !DeadfireTravel.IsBusy;
                 case InspectorControl.Confirm:
@@ -218,6 +247,7 @@ namespace UnityConsole.Reforged.UI
             if (!InspectorControlEnabled(control))
                 return;
             inspectorFocus = control;
+            inspectorReview = Vector2.zero;
             inspectorStatus = null;
             switch (control)
             {
@@ -320,6 +350,7 @@ namespace UnityConsole.Reforged.UI
                 case InspectionAction.AttachModifier:
                 case InspectionAction.RemoveModifier: return inspectorMods[inspectorOption].ID;
                 case InspectionAction.CopyModifiers: return inspectorSources[inspectorOption].Id;
+                case InspectionAction.ExtendSpell:
                 case InspectionAction.EditSpell: return inspectorSpellOptions[inspectorOption].ID;
                 default: return Guid.Empty;
             }
@@ -337,13 +368,19 @@ namespace UnityConsole.Reforged.UI
                     : inspectorPreview.Description + " Reforged will create a native save before applying the edit.";
                 float height = Mathf.Max(55f, helpStyle.CalcHeight(new GUIContent(description), width));
                 GUI.Label(new Rect(left, top, width, 27f), title, headingStyle);
-                GUI.Label(new Rect(left, top + 34f, width, height), description, helpStyle);
-                DrawInspectorButton(new Rect(left, top + 42f + height, 85f, 26f), InspectorControl.Confirm, "Confirm");
-                DrawInspectorButton(new Rect(left + 92f, top + 42f + height, 85f, 26f), InspectorControl.Cancel, "Cancel");
+                width -= 20f;
+                height = Mathf.Max(height, helpStyle.CalcHeight(new GUIContent(description), width));
+                float review = Mathf.Min(height, Mathf.Max(28f, area.height - 92f));
+                inspectorReview = GUI.BeginScrollView(new Rect(left, top + 34f, width + 19f, review), inspectorReview,
+                    new Rect(0f, 0f, width, height));
+                try { GUI.Label(new Rect(0f, 0f, width, height), description, helpStyle); }
+                finally { GUI.EndScrollView(); }
+                DrawInspectorButton(new Rect(left, top + 42f + review, 85f, 26f), InspectorControl.Confirm, "Confirm");
+                DrawInspectorButton(new Rect(left + 92f, top + 42f + review, 85f, 26f), InspectorControl.Cancel, "Cancel");
                 return;
             }
 
-            const float contentHeight = 352f;
+            float contentHeight = InspectorSpell ? 444f : 352f;
             if (!pointerHelp)
             {
                 float focusY = InspectorFocusRow();
@@ -371,20 +408,25 @@ namespace UnityConsole.Reforged.UI
                     if (InspectorSpell)
                     {
                         DrawInspectorSelector(x, 131f, width, InspectorControl.PreviousLevel, InspectorControl.NextLevel,
-                            $"Spell level {inspectorLevel}");
+                            L("gear.spell.level", "Level {0} · {1}/{2}", inspectorLevel, inspectorSpells.Count,
+                                GlobalGameSettingsGameData.Instance.GrimoireMaxSpellsPerLevel));
                         string spell = inspectorSlot >= inspectorSpells.Count ? "Empty" : inspectorSpells[inspectorSlot].GetDisplayName();
-                        DrawInspectorSelector(x, 163f, width, InspectorControl.PreviousSlot, InspectorControl.NextSlot, spell);
+                        if (InspectorAction == InspectionAction.EditSpell)
+                            DrawInspectorSelector(x, 163f, width, InspectorControl.PreviousSlot, InspectorControl.NextSlot, spell);
+                        else GUI.Label(new Rect(x, 163f, width, 28f), InspectorActionLabel(), helpStyle);
                     }
-                    if (InspectorAction != InspectionAction.AdvanceSoulbind)
+                    if (!InspectorSelf)
                         DrawInspectorSelector(x, 195f, width, InspectorControl.PreviousOption, InspectorControl.NextOption, InspectorOptionLabel());
                     DrawInspectorButton(new Rect(x, 230f, 106f, 26f), InspectorControl.Preview, "Preview edit");
-                    if (InspectorSpell)
+                    if (InspectorAction == InspectionAction.EditSpell)
                         DrawInspectorButton(new Rect(x + 114f, 230f, 117f, 26f), InspectorControl.RemoveSpell, "Remove spell");
                 }
                 if (inspectorCheckpoint != null)
                     DrawInspectorButton(new Rect(x, 263f, 148f, 26f), InspectorControl.Restore, "Restore checkpoint");
                 if (!string.IsNullOrEmpty(inspectorStatus))
                     GUI.Label(new Rect(x, 294f, width, 55f), inspectorStatus, helpStyle);
+                if (InspectorSpell)
+                    GUI.Label(new Rect(x, 354f, width, 87f), DeadfireEnchantments.BookWarning(), helpStyle);
             }
             finally { GUI.EndScrollView(); }
         }
@@ -417,8 +459,13 @@ namespace UnityConsole.Reforged.UI
                 case InspectionAction.AttachModifier: return "Attach an authored modifier";
                 case InspectionAction.RemoveModifier: return "Inspect or remove a modifier";
                 case InspectionAction.CopyModifiers: return "Copy compatible modifiers";
+                case InspectionAction.UnbindSoul: return L("plus.unbind", "Unbind and reset") + " · " + inspectorSoulbind;
                 case InspectionAction.AdvanceSoulbind: return "Advance Soulbind · " + inspectorSoulbind;
-                case InspectionAction.EditSpell: return "Edit grimoire spells";
+                case InspectionAction.ClearAdded: return L("gear.reset.mods", "Remove added transferable modifiers");
+                case InspectionAction.CompleteSoulbind: return L("gear.finish", "Complete safe Soulbind stages") + " · " + inspectorSoulbind;
+                case InspectionAction.ExtendSpell: return L("plus.book.add", "Append an extra spell");
+                case InspectionAction.TrimSpells: return L("plus.book.trim", "Trim extra spells at this level");
+                case InspectionAction.EditSpell: return L("gear.edit.spells", "Edit grimoire spells");
                 default: return string.Empty;
             }
         }
@@ -430,10 +477,15 @@ namespace UnityConsole.Reforged.UI
             switch (InspectorAction)
             {
                 case InspectionAction.AttachModifier:
-                case InspectionAction.RemoveModifier: return inspectorMods[inspectorOption].GetDisplayName();
+                case InspectionAction.RemoveModifier:
+                    var mod = inspectorMods[inspectorOption];
+                    return mod.GetDisplayName() + " · " + (intrinsicModifiers.Contains(mod.ID) ?
+                        L("gear.intrinsic", "Intrinsic") : InspectorAction == InspectionAction.AttachModifier ?
+                        L("gear.compatible", "Compatible") : L("gear.added", "Added"));
                 case InspectionAction.CopyModifiers:
                     return "From " + inspectorSources[inspectorOption].Name + " · " + inspectorSources[inspectorOption].Location + " · " +
                         inspectorSources[inspectorOption].Id.ToString("N").Substring(24);
+                case InspectionAction.ExtendSpell:
                 case InspectionAction.EditSpell: return "New spell: " + inspectorSpellOptions[inspectorOption].GetDisplayName();
                 default: return string.Empty;
             }
@@ -457,7 +509,7 @@ namespace UnityConsole.Reforged.UI
             GUI.enabled = previous && enabled;
             try
             {
-                if (GUI.Button(rect, LocalAction(label), buttonStyle))
+                if (GUI.Button(rect, LocalAction(label, rect, buttonStyle), buttonStyle))
                     ActivateEquipmentInspector(control);
             }
             finally { GUI.enabled = previous; }

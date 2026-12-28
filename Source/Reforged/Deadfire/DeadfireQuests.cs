@@ -170,6 +170,22 @@ namespace UnityConsole.Reforged.Deadfire
 
         internal static bool IsBusy { get; private set; }
 
+        internal static IEnumerable<DeadfireQuestRow> Lookup(string query)
+        {
+            if(!GameState.IsMainThread || DeadfireParty.ReadState()!=DeadfirePartyState.Ready || !QuestManager.IsInitialized ||
+                QuestManager.Instance==null)yield break;
+            var manager=QuestManager.Instance;
+            foreach(var quest in manager.GetLoadedQuestList().ToArray())
+            {
+                if(manager!=QuestManager.Instance)yield break;
+                if(quest!=null && quest.QuestData?.Nodes!=null &&
+                    (quest.GetQuestTitle()?.IndexOf(query,StringComparison.CurrentCultureIgnoreCase)>=0 ||
+                    quest.DebugName?.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0 ||
+                    quest.ID.ToString().IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0))yield return Capture(manager,quest);
+                else yield return null;
+            }
+        }
+
         internal static IReadOnlyList<DeadfireQuestRow> Read(bool includeUnstarted, string query)
         {
             if (!GameState.IsMainThread || DeadfireParty.ReadState() != DeadfirePartyState.Ready ||

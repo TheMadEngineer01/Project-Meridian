@@ -48,13 +48,13 @@ namespace UnityConsole.Reforged.UI
                 return false;
             var preview = storyRulePreview;
             ExitStoryControls();
-            storyStatus = "Creating the pre-change save…";
+            storyStatus = L("rule.saving", "Creating the pre-change save…");
             StartCoroutine(DeadfireGameRules.Apply(preview, (checkpoint, error) =>
             {
                 if (checkpoint != null)
                     storyCheckpoint = checkpoint;
                 ClearRuleChoices();
-                storyStatus = error ?? "Deadfire applied the playthrough rule.";
+                storyStatus = error ?? L("rule.done", "Deadfire applied the playthrough rule.");
                 storyFocused = checkpoint == null ? StoryControl.RulesTab : StoryControl.Restore;
             }));
             return true;
@@ -69,22 +69,22 @@ namespace UnityConsole.Reforged.UI
             float y = area.y;
             float column = (area.width - 8f) / 2f;
             DrawRuleChoice(new Rect(x, y + 4f, area.width, 26f), game, DeadfireGameRules.Setting.Difficulty,
-                "Difficulty", storyDifficultyChoice, StoryControl.ChooseDifficulty, StoryControl.RuleDifficulty);
+                L("story.rules.difficulty.name", "Difficulty"), storyDifficultyChoice, StoryControl.ChooseDifficulty, StoryControl.RuleDifficulty);
             DrawRuleChoice(new Rect(x, y + 35f, area.width, 26f), game, DeadfireGameRules.Setting.Scaling,
-                "Scaling", storyScalingChoice, StoryControl.ChooseScaling, StoryControl.RuleScaling);
-            DrawRuleButton(new Rect(x, y + 67f, column, 26f), game, StoryControl.RuleScaleUp, "Scale upwards");
-            DrawRuleButton(new Rect(x + column + 8f, y + 67f, column, 26f), game, StoryControl.RuleExpert, "Expert Mode");
-            DrawRuleButton(new Rect(x, y + 98f, column, 26f), game, StoryControl.RuleWael, "Wael's Challenge");
+                L("story.rules.scaling.name", "Level scaling"), storyScalingChoice, StoryControl.ChooseScaling, StoryControl.RuleScaling);
+            DrawRuleButton(new Rect(x, y + 67f, column, 26f), game, StoryControl.RuleScaleUp, L("story.rules.up.name", "Scale upwards"));
+            DrawRuleButton(new Rect(x + column + 8f, y + 67f, column, 26f), game, StoryControl.RuleExpert, L("story.rules.expert.name", "Expert Mode"));
+            DrawRuleButton(new Rect(x, y + 98f, column, 26f), game, StoryControl.RuleWael, L("story.rules.wael.name", "Wael's Challenge"));
             GUI.Label(new Rect(x + column + 8f, y + 98f, column, 26f),
-                $"Trial of Iron · {(game.TrialOfIron ? "On" : "Off")}", bodyStyle);
+                L("rule.iron", "Trial of Iron")+" · "+(game.TrialOfIron ? L("tool.on","On") : L("tool.off","Off")), bodyStyle);
             var challenges = GameState.Option.EnabledGodChallenges.Where(challenge => challenge != null)
                 .Select(challenge => challenge.GetDisplayName()).ToArray();
-            string fires = challenges.Length == 0 ? "None" : string.Join(", ", challenges);
-            GUI.Label(new Rect(x, y + 128f, area.width, 43f), $"Active challenges · {fires}", helpStyle);
+            string fires = challenges.Length == 0 ? L("rule.none", "None") : string.Join(", ", challenges);
+            GUI.Label(new Rect(x, y + 128f, area.width, 43f), L("rule.active","Active challenges")+" · "+fires, helpStyle);
             GUI.Label(new Rect(x, y + 175f, area.width, 35f),
-                "Use Deadfire's New Game screens to set initial challenges and Berath's Blessings.", helpStyle);
+                L("caption.useDeadfireNewGame", "Use Deadfire's New Game screens to set initial challenges and Berath's Blessings."), helpStyle);
             if (storyCheckpoint != null)
-                DrawStoryButton(new Rect(x, y + 219f, 174f, 26f), StoryControl.Restore, "Restore checkpoint");
+                DrawStoryButton(new Rect(x, y + 219f, 174f, 26f), StoryControl.Restore, L("travel.restore.name", "Restore checkpoint"));
             GUI.Label(new Rect(x, y + 248f, area.width, 40f), storyStatus, helpStyle);
         }
 
@@ -102,7 +102,7 @@ namespace UnityConsole.Reforged.UI
             int target = selection ?? DeadfireGameRules.NextValue(rule, current);
             DrawStoryButton(new Rect(area.x, area.y, area.width - 95f, area.height), cycle,
                 $"{label} · {DeadfireGameRules.Describe(rule, current)} → {DeadfireGameRules.Describe(rule, target)}  ›");
-            DrawStoryButton(new Rect(area.xMax - 88f, area.y, 88f, area.height), preview, "Preview");
+            DrawStoryButton(new Rect(area.xMax - 88f, area.y, 88f, area.height), preview, L("action.preview", "Preview"));
         }
     }
 }

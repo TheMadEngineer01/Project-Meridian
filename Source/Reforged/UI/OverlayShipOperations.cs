@@ -290,7 +290,7 @@ namespace UnityConsole.Reforged.UI
 
         private void DrawShipOperations(float left, float width, float row)
         {
-            GUI.Label(new Rect(left, row, width, 25f), "Crew provisions and morale", headingStyle);
+            GUI.Label(new Rect(left, row, width, 25f), L("caption.crewProvisionsAndMorale", "Crew provisions and morale"), headingStyle);
             DrawShipButton(new Rect(left, row + 27f, 42f, 26f), ShipControl.MoraleLess, "−10");
             DrawShipButton(new Rect(left + 47f, row + 27f, 42f, 26f), ShipControl.MoraleMore, "+10");
             GUI.Label(new Rect(left + 96f, row + 27f, 85f, 26f), crewMoraleAvailable ? $"{crewMorale} morale" : "Unavailable", bodyStyle);
@@ -300,10 +300,10 @@ namespace UnityConsole.Reforged.UI
             DrawShipButton(new Rect(left + split + 7f, row + 61f, split, 26f), ShipControl.ResetCrewTraining, "Reset Training");
             DrawShipButton(new Rect(left, row + 95f, split, 26f), ShipControl.CrewExperience, "Add 100 Crew XP");
 
-            GUI.Label(new Rect(left, row + 130f, width, 25f), "Shipyard", headingStyle);
+            GUI.Label(new Rect(left, row + 130f, width, 25f), L("caption.shipyard", "Shipyard"), headingStyle);
             DrawShipSelector(left, width, row + 158f, ShipControl.PreviousVessel, ShipControl.NextVessel,
                 SelectedVessel?.Name ?? "No unowned shipyard vessel in this port.", ShipControl.AcquireVessel, "Acquire Ship");
-            GUI.Label(new Rect(left, row + 195f, width, 25f), "Ship equipment", headingStyle);
+            GUI.Label(new Rect(left, row + 195f, width, 25f), L("caption.shipEquipment", "Ship equipment"), headingStyle);
             var item = SelectedShipGear;
             DrawShipSelector(left, width, row + 223f, ShipControl.PreviousShipGear, ShipControl.NextShipGear,
                 item == null ? "No equipment available." : $"{item.Name} · {item.Type}", ShipControl.AddShipGear, "Add to Stash");
@@ -321,8 +321,8 @@ namespace UnityConsole.Reforged.UI
 
         private void DrawShipDuel(float left, float width)
         {
-            GUI.Label(new Rect(left, 6f, width, 25f), "Scripted ship duel", headingStyle);
-            GUI.Label(new Rect(left, 36f, width, 40f), "Changes are available between duel actions.", helpStyle);
+            GUI.Label(new Rect(left, 6f, width, 25f), L("caption.scriptedShipDuel", "Scripted ship duel"), headingStyle);
+            GUI.Label(new Rect(left, 36f, width, 40f), L("caption.changesAreAvailableBetween", "Changes are available between duel actions."), helpStyle);
             DrawShipButton(new Rect(left, 76f, Mathf.Min(170f, width), 27f), ShipControl.RepairDuel, "Repair Hull and Sails");
             DrawShipButton(new Rect(left, 109f, Mathf.Min(170f, width), 27f), ShipControl.RefillDuel, "Refill Ammunition");
             DrawShipButton(new Rect(left, 142f, Mathf.Min(170f, width), 27f), ShipControl.HealDuelCrew, "Heal Injured Crew");

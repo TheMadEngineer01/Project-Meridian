@@ -1,4 +1,4 @@
-# Troubleshooting Unity Console: Reforged 2.0.0
+# Troubleshooting Unity Console: Reforged 5.1.0
 
 Start at the main menu with **Ctrl+F8**. If startup fails or an expected feature is unavailable, keep your main save closed. Copy the latest logs before relaunching. A restart can replace them.
 
@@ -62,3 +62,11 @@ Give the storefront and game product version, chosen archive, loader versions, i
 Share only the relevant log lines around the **first** error and any startup messages above. Remove personal paths, account names, identifiers and other private details from excerpts and screenshots. Keep full logs, profiles and saves private.
 
 [Overview](README.md) · [User guide](User-Guide.md) · [Compatibility](Compatibility.md)
+
+## A shield or unique item is missing
+
+Open [the inventory walkthrough](Inventory.md), clear the category filter, wait for indexing and try the internal identifier. **Shields** is a separate filter. If the item is visible but unavailable, read the restriction and confirm that you own and have enabled the required content. Leave story items and uncertain templates alone. If a checkpoint fails, check the native Save button and available space before trying again.
+
+## The menu key has changed
+
+Follow [menu recovery](Window-and-Keys.md) with the game closed. Back up your settings first. Change only Reforged’s binding when it conflicts with another mod.

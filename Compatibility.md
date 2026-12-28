@@ -1,22 +1,26 @@
 # Compatibility and known limits
 
-Unity Console: Reforged 2.0.0 runs in the **Windows x64 Mono** edition of Pillars of Eternity II: Deadfire. The table records where Deadfire loaded **one** active Reforged host and returned input to the game after the overlay closed.
+Unity Console: Reforged 5.1.0 targets **Windows x64 Mono** installations of Pillars of Eternity II: Deadfire. Use the same download for GOG **5.1.0.266636** and Steam **5.1.0.266523**.
 
-| Loader setup | GOG 5.1.0.266636 | Steam 5.1.0.266523 |
+| Package | Loader prerequisites | Active overlay |
 | --- | --- | --- |
-| BepInEx 5.4.23.6 | Tested | Tested |
-| Unity Mod Manager 0.33.4 with DoorstopProxy | Tested | Tested |
-| Both, BepInEx installed first | Tested | Tested |
-| Both, UMM installed first | Tested | Tested |
+| BepInEx | BepInEx 5.4.23.6 for Windows x64 Mono | BepInEx |
+| UMM | Unity Mod Manager 0.33.4 with DoorstopProxy | UMM |
+| Coexistence | Both of the above, with [one startup path](Coexistence.md) | BepInEx, with UMM delegating |
 
-With both loaders, follow [the instructions for your installation order](Coexistence.md). BepInEx starts the host and UMM delegates to it. Other operating systems, modified game assemblies, other game or loader versions and arbitrary combinations of mods remain unverified.
+Use only one installation package. Other platforms, modified game assemblies, other loader versions and arbitrary mod combinations remain unverified. Do not stack startup proxies or duplicate files. Install the loaders yourself. See [verification scope](Verification.md) before mixing mods that affect input, shopping, party size, camera settings or sessions.
 
 ## Controls and combat
 
-- **Real-time with pause and turn-based play** were exercised in selected encounters. Tests used simulated controller and keyboard input and synthetic pointer events. Individual physical devices, Steam Input profiles and remapping utilities remain unverified.
-- **Spell selection.** During a turn or input change, the spell menu waits for a selected caster. On both storefronts with both loaders, a simulated gamepad reached native targeting for Mind Wave after a controlled Focus refill. The test canceled before committing a target. This checks targeting and cancellation. It leaves spell damage and other spell menus unverified.
-- **Health.** Injury and temporary bonuses can change the maximum. Reforged shows surplus HP and preserves it during healing. [Automatic party healing](User-Guide.md#automatic-party-healing) can continue in eligible unpaused combat after you close the overlay. Disable it explicitly to stop it in the current session.
-- **Timers and rules.** Recovery and cooldown factors apply to eligible new real-time timers. Charges, resources and turn rules can govern other actions. Suppressing routine arrival saves leaves required scripted saves in place.
+- The default toggle is **Ctrl+F8** or both stick buttons together. Testing included automated interface calls and simulated input. Physical devices, Steam Input profiles, third-party remappers and complete gamepad traversal remain unverified.
+- The display distinguishes surplus health from a character’s maximum. [Automatic party healing](User-Guide.md#automatic-party-healing) can continue in eligible, unpaused gameplay after closing the overlay. Turn it off explicitly or change the player session to stop it.
+- Local timer controls affect eligible new real-time actions. Ability charges have a separate conservation switch. Action costs and turn-based rules still apply. Direct damage protection leaves some scripted events, injuries and area effects intact. No control guarantees the survival of a story character.
+
+## What needs extra care
+
+- **Checkpoints.** Keep an independent manual save. Trial of Iron, combat and transitions can block recovery. Restoring a checkpoint discards everything you did after that save. Check identity before confirming.
+- **Loot and trade.** Keep cleanup off if you want ordinary buyback. Merged stacks, ambiguous sales, forced exits and scripted drops may be skipped. Large inventories and unique-item trading have limited coverage. No feature promises to recover an unavailable drop.
+- **Story and equipment.** Most quest items remain view-only. See the [limited recovery list](Inventory.md) before adding a key or artifact. Some scripted and unique items are inspectable only. A missing source does not establish cut content. Companion recovery uses an intact checkpoint. It cannot undo every narrative consequence separately. Binding, retraining and dialogue changes need particular care.
 
 ## Party size and saves
 
@@ -39,9 +43,9 @@ File checks found text for all 531 candidates in all ten installed game language
 
 | Area | What to expect |
 | --- | --- |
-| Items | Source hints cover 38 item definitions. Availability depends on progress, location, inventory and edition. Enchantment changes require compatible effects and matching native identities. |
-| Travel | The catalogue lists 338 eligible routes to 150 destinations, 81 with multiple routes. Two Bathhouse entrances produced distinct arrivals in play. Other entries have varying coverage. A story introduction can move the party after arrival. The Vailian Trading Company upper landing stays unavailable. |
-| Ship combat | Selected boarding, recovery and Undo scenarios completed. Ship encounters also produced diagnostic exceptions, including in runs without Reforged. One turn-based shutdown exception remains unexplained. See [what the tests covered](Verification.md#boarding-and-shutdown). |
+| Items | The source guide includes 38 curated definitions. A searchable definition may have no known acquisition route. Availability depends on progress, location, inventory and edition. Enchantment changes require compatible effects and matching native identities. |
+| Travel | The catalogue lists 338 eligible routes to 150 destinations, 81 with multiple routes. The two tested Bathhouse entrances have distinct arrivals. Other entries have varying coverage. A story introduction can move the party after arrival. The Vailian Trading Company upper landing stays unavailable. |
+| Ship combat | Boarding, recovery and Undo have limited scenario coverage. Ship encounters also produced diagnostic exceptions, including in runs without Reforged. One turn-based shutdown exception remains unexplained. See [what the tests covered](Verification.md#boarding-and-shutdown). |
 
 ## Platform and display limits
 

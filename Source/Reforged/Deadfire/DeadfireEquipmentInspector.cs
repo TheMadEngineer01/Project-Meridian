@@ -7,12 +7,13 @@ using Game;
 using Game.GameData;
 using Game.UI;
 using UnityEngine;
+using static UnityConsole.Reforged.UI.OverlayLocalization;
 
 namespace UnityConsole.Reforged.Deadfire
 {
     internal static partial class DeadfireEnchantments
     {
-        internal enum InspectionAction { AttachModifier, RemoveModifier, CopyModifiers, AdvanceSoulbind, EditSpell }
+        internal enum InspectionAction { AttachModifier, RemoveModifier, CopyModifiers, AdvanceSoulbind, EditSpell, ClearAdded, CompleteSoulbind, ExtendSpell, TrimSpells, UnbindSoul }
 
         internal sealed class InspectionRow
         {
@@ -144,10 +145,14 @@ namespace UnityConsole.Reforged.Deadfire
                 return false;
             if (!TryInspectionTarget(id, out Target target) || target.Item.StackSize != 1)
                 return Refuse("Select a single party item. Packed equipment cannot be edited here.", out error);
+            if (action == InspectionAction.ExtendSpell || action == InspectionAction.TrimSpells)
+                return PreviewExtension(context, target, level, argument, action == InspectionAction.TrimSpells, out preview, out error);
             if (action == InspectionAction.EditSpell)
                 return PreviewSpell(context, target, argument, level, index, out preview, out error);
-            if (action == InspectionAction.AdvanceSoulbind)
-                return PreviewSoulbind(context, target, out preview, out error);
+            if (action == InspectionAction.UnbindSoul)
+                return PreviewUnbind(context, target, out preview, out error);
+            if (action == InspectionAction.AdvanceSoulbind || action == InspectionAction.CompleteSoulbind)
+                return PreviewSoulbind(context, target, action == InspectionAction.CompleteSoulbind, out preview, out error);
             return PreviewModifiers(context, target, action, argument, out preview, out error);
         }
 
@@ -202,11 +207,18 @@ namespace UnityConsole.Reforged.Deadfire
             Guid[] before = ModIds(item);
             if (before.Length != item.AttachedItemMods.Count || before.Distinct().Count() != before.Length)
                 return Refuse("The item contains an unsupported modifier list.", out error);
-            bool remove = action == InspectionAction.RemoveModifier;
+            bool reset = action == InspectionAction.ClearAdded;
+            bool remove = action == InspectionAction.RemoveModifier || reset;
+            var innate = new HashSet<Guid>(TemplateModifiers((EquippableGameData)item.ItemData).Select(mod => mod.ID));
             Target source = null;
             Guid[] sourceMods = Array.Empty<Guid>();
             ItemModGameData[] changes;
-            if (action == InspectionAction.CopyModifiers)
+            if (reset)
+            {
+                changes = Mods(item).Select(m => m.ItemModData).Where(mod => !innate.Contains(mod.ID) &&
+                    SupportsModifier(mod) && IsTransferableCategory(mod.EnchantCategory)).ToArray();
+            }
+            else if (action == InspectionAction.CopyModifiers)
             {
                 if (!CanCopyInspectionModifiers(item.GetUniqueID(), modifierId) || !TryInspectionTarget(modifierId, out source))
                     return Refuse("Select another individual item with the same kind of equipment as the modifier source.", out error);
@@ -224,10 +236,12 @@ namespace UnityConsole.Reforged.Deadfire
             }
             if (changes.Length == 0)
                 return Refuse("No compatible ordinary modifiers are available for this operation. Use Enchantment branches for authored upgrades.", out error);
-            Guid[] wanted = remove ? before.Where(id => id != changes[0].ID).ToArray() : before.Concat(changes.Select(mod => mod.ID)).ToArray();
+            Guid[] wanted = remove ? before.Where(id => !changes.Any(change => change.ID == id)).ToArray() : before.Concat(changes.Select(mod => mod.ID)).ToArray();
             string names = string.Join(", ", changes.Select(mod => mod.GetDisplayName()));
             string description = source != null ? $"Copy {names} from {source.Name} to {target.Name}."
                 : $"{(remove ? "Remove" : "Attach")} {names} {(remove ? "from" : "to")} {target.Name}.";
+            description += "\n" + Text("gear.before", "Modifiers {0} → {1} · intrinsic {2}", before.Length, wanted.Length,
+                string.Join(", ", changes.Where(mod => innate.Contains(mod.ID)).Select(mod => mod.GetDisplayName()).ToArray()));
             preview = new InspectionChange(context, description,
                 "Before item modifiers", () => SameInspectionTarget(target) && CanEditModifiers(item) && ModIds(item).SequenceEqual(before) &&
                     (source == null || (SameInspectionTarget(source) && CanEditModifiers(source.Item) && ModIds(source.Item).SequenceEqual(sourceMods))),
@@ -244,7 +258,7 @@ namespace UnityConsole.Reforged.Deadfire
             return true;
         }
 
-        private static bool PreviewSoulbind(DeadfireStoryContext context, Target target,
+        private static bool PreviewSoulbind(DeadfireStoryContext context, Target target, bool all,
             out InspectionChange preview, out string error)
         {
             preview = null;
@@ -256,26 +270,67 @@ namespace UnityConsole.Reforged.Deadfire
             int previous = soul.GetUnlockLevel();
             SoulbindStage[] stages = soul.GameData?.UnlockStages;
             if (stages == null || next <= previous || next >= stages.Length || stages[next] == null ||
-                stages[next].Scripts?.Count > 0)
+                stages[next].Scripts?.Count > 0 && !CanSkipStory(target, soul))
                 return Refuse("This Soulbind stage has additional authored scripts or cannot safely advance in the inspector.", out error);
             var boundClass = soul.BoundClass;
-            bool completing = !stages.Skip(next + 1).Any(stage => stage != null &&
-                (stage.EligibleClasses == null || stage.EligibleClasses.Count == 0 ||
-                 stage.EligibleClasses.Any(candidate => candidate.Equals(boundClass))));
+            var remaining = Enumerable.Range(next, stages.Length - next)
+                .Where(i => stages[i] != null && (stages[i].EligibleClasses == null || stages[i].EligibleClasses.Count == 0 ||
+                    stages[i].EligibleClasses.Any(candidate => candidate != null && candidate.Equals(boundClass)))).ToArray();
+            if (remaining.Length == 0 || remaining[0] != next)
+                return Refuse(Text("gear.stage.class", "This bearer cannot receive the next class reward."), out error);
+            int[] path = all ? remaining : new[] { next };
+            bool localOnly = path.Any(i => stages[i].Scripts?.Count > 0);
+            if (localOnly && !CanSkipStory(target, soul))
+                return Refuse(Text("plus.stage.store","Store this item and keep its bearer active. Only reviewed stage types can skip story scripts."),out error);
+            bool completing = path.Length == remaining.Length;
             if (completing && !AchievementReportingDisabled())
                 return Refuse("Disable achievement reporting for this save before completing a Soulbind with the inspector.", out error);
             var bearer = soul.BoundCharacter;
             Guid[] modifiers = ModIds(target.Item);
-            preview = new InspectionChange(context, $"Advance {target.Name} from Soulbind stage {previous + 1} to {next + 1}.",
-                "Before Soulbind advancement", () => SameInspectionTarget(target) &&
-                    ReferenceEquals(target.Item.Soulbind, soul) && ReferenceEquals(soul.BoundCharacter, bearer) &&
-                    ReferenceEquals(soul.BoundClass, boundClass) && soul.IsBound && soul.GetUnlockLevel() == previous &&
-                    (!completing || AchievementReportingDisabled()) &&
+            var expected = new List<Guid>(modifiers);
+            var steps = new List<Guid[]>();
+            var details = new List<string>();
+            foreach (int stage in path)
+            {
+                var step = stages[stage];
+                if (step.ItemModsToRemove == null || step.ItemModsToAdd == null ||
+                    step.ItemModsToRemove.Any(m => Onyx.DataObject.IsNullOrEmpty(m) || !expected.Remove(m.ID)) ||
+                    step.ItemModsToAdd.Any(m => Onyx.DataObject.IsNullOrEmpty(m) || expected.Contains(m.ID)))
+                    return Refuse(Text("gear.stage.unsafe", "This progression contains scripts or conflicting modifiers."), out error);
+                expected.AddRange(step.ItemModsToAdd.Select(m => m.ID));
+                steps.Add(expected.ToArray());
+                details.Add((stage + 1) + " · " + string.Join(", ", step.ItemModsToRemove.Select(m => "−" + m.GetDisplayName())
+                    .Concat(step.ItemModsToAdd.Select(m => "+" + m.GetDisplayName())).ToArray()));
+            }
+            bool Bound() => SameInspectionTarget(target) && ReferenceEquals(target.Item.Soulbind, soul) &&
+                ReferenceEquals(soul.BoundCharacter, bearer) && ReferenceEquals(soul.BoundClass, boundClass) &&
+                soul.IsBound && (!localOnly || CanSkipStory(target, soul)) && (!completing || AchievementReportingDisabled());
+            string description = Text("gear.stage", "{0} · Soulbind {1} → {2}", target.Name, previous + 1, path.Last() + 1) +
+                "\n" + string.Join("\n", details.ToArray());
+            if (localOnly) description = Text("plus.stage.risk",
+                "Gear only. Skipping story scripts can block dialogue, quests or map reveals. Restore the checkpoint to undo.") + "\n" + description;
+            preview = new InspectionChange(context, description, "Before Soulbind advancement",
+                () => Bound() && soul.GetUnlockLevel() == previous && !soul.AreUnlocksComplete &&
                     (int)NextSoulbindStage.GetValue(soul) == next && ModIds(target.Item).SequenceEqual(modifiers),
                 () =>
                 {
-                    soul.DebugLevelUp();
-                    return SameInspectionTarget(target) && soul.GetUnlockLevel() == next;
+                    for (int i = 0; i < path.Length; i++)
+                    {
+                        if (!Bound() || GameState.InCombat || GameState.IsLoading || soul.AreUnlocksComplete ||
+                            (int)NextSoulbindStage.GetValue(soul) != path[i]) return false;
+                        if (localOnly)
+                        {
+                            if (!ApplyGearStage(target, soul, stages[path[i]], path[i])) return false;
+                        }
+                        else
+                        {
+                            if (soul.GameData.UnlockStages[path[i]].Scripts?.Count > 0) return false;
+                            soul.DebugLevelUp();
+                        }
+                        if (!Bound() || soul.GetUnlockLevel() != path[i] ||
+                            !ModIds(target.Item).OrderBy(id => id).SequenceEqual(steps[i].OrderBy(id => id))) return false;
+                    }
+                    return !completing || soul.AreUnlocksComplete;
                 });
             error = null;
             return true;
@@ -292,11 +347,14 @@ namespace UnityConsole.Reforged.Deadfire
                 return Refuse("Select a valid spell level on an idle grimoire.", out error);
             GenericAbilityGameData[] prior = NativeSpells(grimoire, level);
             bool remove = spellId == Guid.Empty;
+            if (prior.Length > capacity && !remove)
+                return Refuse(Text("gear.cap", "Above the native limit. Remove excess spells first. No slots are erased automatically."), out error);
+            if (prior.Any(spell => spell.AbilityLevel != level) || prior.Select(spell => spell.ID).Distinct().Count() != prior.Length ||
+                GrimoireSpellLevels.GetValue(grimoire) is List<GenericAbilityGameData>[] known && prior.Length != known[level - 1].Count)
+                return Refuse(Text("gear.malformed", "The spell level contains duplicate, missing or mismatched spells."), out error);
             if (index < 0 || index > prior.Length || (index == prior.Length && (remove || prior.Length >= capacity)))
                 return Refuse("Select an occupied spell slot or an available slot at the end of the level.", out error);
             GenericAbilityGameData original = index < prior.Length ? prior[index] : null;
-            if (original != null && prior.Count(spell => spell.ID == original.ID) != 1)
-                return Refuse("This grimoire already has duplicate spell entries at that level.", out error);
             GenericAbilityGameData replacement = remove ? null : SpellChoices(level).FirstOrDefault(spell => spell.ID == spellId);
             if (!remove && (replacement == null || prior.Any(spell => spell.ID == replacement.ID)))
                 return Refuse("Choose a different Wizard spell from this grimoire level.", out error);
@@ -307,9 +365,11 @@ namespace UnityConsole.Reforged.Deadfire
             string operation = remove ? $"Remove {original.GetDisplayName()} from {target.Name}."
                 : original == null ? $"Add {replacement.GetDisplayName()} to {target.Name}."
                 : $"Replace {original.GetDisplayName()} with {replacement.GetDisplayName()} in {target.Name}.";
+            operation += "\n" + Text("gear.level", "Spell level {0} · {1} → {2} / {3} slots", level, prior.Length, wanted.Length, capacity);
             preview = new InspectionChange(context, operation, "Before grimoire spell edit", () => SameInspectionTarget(target) &&
                     ReferenceEquals(target.Item.Grimoire, grimoire) && !grimoire.IsCasting &&
-                    NativeSpells(grimoire, level).SequenceEqual(prior),
+                    GlobalGameSettingsGameData.Instance.GrimoireMaxSpellsPerLevel == capacity &&
+                    SupportsGrimoireLevel(grimoire, level) && NativeSpells(grimoire, level).SequenceEqual(prior),
                 () =>
                 {
                     if (original != null && !grimoire.RemoveSpell(original, true))

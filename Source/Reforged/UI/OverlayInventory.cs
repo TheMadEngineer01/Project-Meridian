@@ -12,7 +12,7 @@ namespace UnityConsole.Reforged.UI
         {
             Search, Category, PreviousPage, NextPage, Item0, Item1, Item2,
             Less, Amount, More, LessThousand, LessHundred, MoreHundred, MoreThousand, Add, Remove,
-            AddCopper, RemoveCopper, Export, Undo, Apply, Cancel, Reputation, FreeRecipes, Transfer
+            AddCopper, RemoveCopper, Export, Undo, Apply, Cancel, Reputation, FreeRecipes, Transfer, Tools, Clear
         }
 
         private const int InventoryPageSize = 3;
@@ -44,7 +44,7 @@ namespace UnityConsole.Reforged.UI
         private static readonly HelpTopic InventoryAddHelp = new HelpTopic("inventory.add", "Add to stash",
             "Adds to the party stash, up to " + DeadfireInventory.MaximumQuantityAfterAdd.ToString("N0", CultureInfo.CurrentCulture) +
             " per item. Save in Deadfire to keep your inventory changes.");
-        private static readonly HelpTopic InventoryRemoveHelp = new HelpTopic("inventory.remove", "Remove from stash",
+        private static readonly HelpTopic InventoryRemoveHelp = new HelpTopic("inventory.withdraw", "Remove from stash",
             "Removes the requested quantity from the party stash. If there are too few, the stash stays as it was.");
         private static readonly HelpTopic EquipmentAddHelp = new HelpTopic("inventory.add", "Add to stash",
             "Adds up to " + DeadfireInventory.MaximumEquipmentPerAdd +
@@ -78,11 +78,15 @@ namespace UnityConsole.Reforged.UI
         private InventoryControl? inventoryFocused, inventoryHovered;
         private DeadfireInventoryCategory inventoryCategory, pendingInventoryCategory, selectedInventoryCategory;
         private bool inventoryCategoryOpen;
+        private int seenCatalogVersion;
+        private static readonly HelpTopic InventoryToolsHelp = new HelpTopic("inventory.workbench", "Item tools",
+            "Review item IDs and sources, choose recipients, add sets or recover encounter loot. Applying a batch requires a checkpoint.");
 
         private HelpTopic InventoryHelp
         {
             get
             {
+                if (itemToolsOpen) return InventoryToolsHelp;
                 if (inventoryReputationOpen)
                     return ReputationHelp;
                 if (inventoryTransferOpen)
@@ -91,6 +95,8 @@ namespace UnityConsole.Reforged.UI
                     return InventoryCategoryHelp;
                 switch (pointerHelp ? inventoryHovered ?? inventoryFocused : inventoryFocused)
                 {
+                    case InventoryControl.Tools: return InventoryToolsHelp;
+                    case InventoryControl.Clear:
                     case InventoryControl.Search: return InventorySearchHelp;
                     case InventoryControl.Category: return InventoryCategoryHelp;
                     case InventoryControl.PreviousPage:
@@ -141,6 +147,7 @@ namespace UnityConsole.Reforged.UI
 
         private void ExitInventoryControls()
         {
+            CloseItemTools();
             ExitReputation();
             ExitInventoryTransfer();
             inventoryEdits.Cancel();
@@ -184,6 +191,7 @@ namespace UnityConsole.Reforged.UI
             inventoryResults = IsInventoryReady
                 ? DeadfireInventory.Search(inventoryQuery, int.MaxValue, inventoryCategory)
                 : Array.Empty<DeadfireInventoryItem>();
+            seenCatalogVersion = DeadfireInventory.CatalogVersion;
             inventoryPage = Math.Min(inventoryPage, InventoryPageCount - 1);
             RefreshInventoryQuantity();
         }
@@ -194,6 +202,15 @@ namespace UnityConsole.Reforged.UI
                 ? DeadfireInventory.GetQuantity(selectedInventoryItem)
                 : -1;
             copperBalance = IsInventoryReady ? DeadfireWallet.ReadBalance() : -1;
+        }
+
+        internal void OpenCatalogSearch(string query)
+        {
+            ExitInventoryControls();
+            inventoryCategory = DeadfireInventoryCategory.All;
+            inventoryQuery = (query ?? string.Empty).Trim();
+            ResetInventoryResults();
+            inventoryFocused = InventoryControl.Search;
         }
 
         private void SetInventoryQuery(string value)
@@ -233,6 +250,7 @@ namespace UnityConsole.Reforged.UI
         {
             if (!IsInventoryReady)
                 return false;
+            if (itemToolsOpen) return NavigateItemTools(direction);
             if (inventoryReputationOpen)
                 return NavigateReputation(direction);
             if (inventoryTransferOpen)
@@ -330,7 +348,8 @@ namespace UnityConsole.Reforged.UI
                     return InventoryItemIndex(control) < inventoryResults.Count;
                 case InventoryControl.Add:
                 case InventoryControl.Remove:
-                    return inventoryQuantity >= 0 && TryGetInventoryAmount(out _) && !snapshot.InCombat;
+                    return inventoryQuantity >= 0 && TryGetInventoryAmount(out _) && !snapshot.InCombat &&
+                        DeadfireInventory.Entry(selectedInventoryItem)?.CanCopy == true;
                 case InventoryControl.AddCopper:
                 case InventoryControl.RemoveCopper: return copperBalance >= 0 && TryGetInventoryAmount(out _);
                 case InventoryControl.Export: return selectedInventoryItem != Guid.Empty && !snapshot.InCombat;
@@ -406,6 +425,12 @@ namespace UnityConsole.Reforged.UI
 
             switch (control)
             {
+                case InventoryControl.Tools:
+                    OpenItemTools();
+                    break;
+                case InventoryControl.Clear:
+                    OpenCatalogSearch(string.Empty);
+                    break;
                 case InventoryControl.Search:
                 case InventoryControl.Amount:
                     nextInventoryEditor = InventoryFieldName(control);
@@ -426,7 +451,7 @@ namespace UnityConsole.Reforged.UI
                     selectedInventoryItem = item.ItemId;
                     selectedInventoryName = item.Name;
                     selectedInventoryCategory = item.Category;
-                    inventoryStatus = null;
+                    inventoryStatus = CheckItemHelp(DeadfireInventory.Entry(item.ItemId));
                     RefreshInventoryQuantity();
                     break;
                 case InventoryControl.Add:
@@ -472,6 +497,13 @@ namespace UnityConsole.Reforged.UI
 
         private void PreviewInventoryChange(int delta)
         {
+            var entry = DeadfireInventory.Entry(selectedInventoryItem);
+            if (entry != null && (!entry.Legacy || entry.Special))
+            {
+                OpenItemTools();
+                PreviewToolBatch(DeadfireInventory.Selection.One, entry.Category, delta < 0);
+                return;
+            }
             if (!DeadfireInventory.TryPreviewChange(selectedInventoryItem, delta,
                 out DeadfireInventory.EditPreview preview, out inventoryStatus))
                 return;
@@ -555,6 +587,9 @@ namespace UnityConsole.Reforged.UI
                     L("inventory.load", "Load a game to manage the party stash."), helpStyle);
                 return;
             }
+            if (itemToolsOpen) { DrawItemTools(area); return; }
+            if (seenCatalogVersion != DeadfireInventory.CatalogVersion && !inventoryEdits.HasPreview)
+                RefreshInventory();
             if (inventoryReputationOpen)
             {
                 DrawReputation(area);
@@ -576,7 +611,7 @@ namespace UnityConsole.Reforged.UI
                 return;
             }
 
-            const float contentHeight = 461f;
+            float contentHeight = inventoryCategoryOpen ? InventoryResultsTop + InventoryCategories.Length * InventoryRowStep + 8f : 490f;
             float width = area.width - (area.height < contentHeight ? 18f : 0f);
             KeepInventoryFocusVisible(area.height);
             inventoryScroll = GUI.BeginScrollView(area, inventoryScroll, new Rect(0, 0, width, contentHeight));
@@ -595,7 +630,8 @@ namespace UnityConsole.Reforged.UI
                 }
 
                 GUI.Label(new Rect(left, 9f, 144f, 27f), L("inventory.find", "Find item"), headingStyle);
-                Rect search = new Rect(left + 145f, 9f, right - left - 145f, 27f);
+                Rect search = new Rect(left + 145f, 9f, right - left - 220f, 27f);
+                DrawInventoryButton(new Rect(right - 69f, 9f, 69f, 27f), InventoryControl.Clear, L("inventory.clear", "Clear"));
                 SetInventoryQuery(DrawInventoryField(search, InventoryControl.Search, inventoryQuery, 100));
                 DrawInventoryButton(categoryButton, InventoryControl.Category,
                     InventoryCategoryName(inventoryCategory) + (inventoryCategoryOpen ? "  ▴" : "  ▾"), inventoryCategoryOpen);
@@ -604,7 +640,7 @@ namespace UnityConsole.Reforged.UI
                     return;
 
                 string selected = inventoryQuantity >= 0
-                    ? EquipmentSelected ? L("inventory.selected.eligible", "{0} · {1} eligible in stash", selectedInventoryName, inventoryQuantity)
+                    ? EquipmentSelected && DeadfireInventory.Entry(selectedInventoryItem)?.Legacy == true ? L("inventory.selected.eligible", "{0} · {1} eligible in stash", selectedInventoryName, inventoryQuantity)
                         : L("inventory.selected.count", "{0} · {1} in stash", selectedInventoryName, inventoryQuantity)
                     : L("inventory.selected.none", "Select an item");
                 GUI.Label(new Rect(left, 159f, right - left, 25f), selected, headingStyle);
@@ -629,7 +665,7 @@ namespace UnityConsole.Reforged.UI
                     L("inventory.add.name", "Add to stash"));
                 DrawInventoryButton(new Rect(left + actionWidth + 8f, InventoryActionsTop, actionWidth, 27f),
                     InventoryControl.Remove, L("inventory.remove.name", "Remove from stash"));
-                float copperWidth = Mathf.Min(105f, (right - left - 14f) / 3f);
+                float copperWidth = Mathf.Min(245f, (right - left - 14f) / 3f);
                 string walletLabel = DeadfireLegacyOptions.IsShopOpen ? L("inventory.wallet.shop", "Shop · Copper") :
                     L("inventory.wallet", "Copper");
                 GUI.Label(new Rect(left, 284f, right - left - 2f * copperWidth - 14f, 26f),
@@ -639,19 +675,21 @@ namespace UnityConsole.Reforged.UI
                     InventoryControl.AddCopper, L("inventory.copper.add", "Add copper"));
                 DrawInventoryButton(new Rect(right - copperWidth, 284f, copperWidth, 27f),
                     InventoryControl.RemoveCopper, L("inventory.copper.remove", "Remove copper"));
-                DrawInventoryButton(new Rect(right - 191f, 317f, 191f, 26f), InventoryControl.Export,
+                DrawInventoryButton(new Rect(left + actionWidth + 8f, 317f, actionWidth, 26f), InventoryControl.Export,
                     L("inventory.export.name", "Export item template"));
                 DrawInventoryButton(new Rect(left, 349f, actionWidth, 26f), InventoryControl.Reputation,
                     L("inventory.reputation.name", "Reputation"));
                 DrawInventoryButton(new Rect(left + actionWidth + 8f, 349f, actionWidth, 26f), InventoryControl.FreeRecipes,
                     L("inventory.recipes.name", "Free recipes") + " · " + LocalAction(DeadfireLegacyOptions.FreeRecipesEnabled ? "On" : "Off"));
-                DrawInventoryButton(new Rect(left, 380f, 185f, 26f), InventoryControl.Transfer,
+                DrawInventoryButton(new Rect(left, 380f, actionWidth, 26f), InventoryControl.Transfer,
                     L("inventory.transfer.name", "Storage tools"));
+                DrawInventoryButton(new Rect(left + actionWidth + 8f, 380f, actionWidth, 26f), InventoryControl.Tools,
+                    L("inventory.tools", "Details, sets & loot"));
                 string status = snapshot.InCombat ? L("inventory.combat", "Inventory changes are available outside combat.") : inventoryStatus;
                 if (inventoryEdits.HasUndo)
-                    DrawInventoryButton(new Rect(left, 317f, 75f, 26f), InventoryControl.Undo, "Undo");
+                    DrawInventoryButton(new Rect(left, 317f, actionWidth, 26f), InventoryControl.Undo, "Undo");
                 if (!string.IsNullOrEmpty(status))
-                    GUI.Label(new Rect(left, 413f, right - left, 42f), status, helpStyle);
+                    GUI.Label(new Rect(left, 413f, right - left, 72f), status, helpStyle);
 
             }
             finally { GUI.EndScrollView(); }
@@ -666,6 +704,16 @@ namespace UnityConsole.Reforged.UI
                 case DeadfireInventoryCategory.Ingredients: return L("inventory.class.ingredients", "Ingredients");
                 case DeadfireInventoryCategory.Weapons: return L("inventory.class.weapons", "Weapons");
                 case DeadfireInventoryCategory.Armor: return L("inventory.class.armor", "Armor");
+                case DeadfireInventoryCategory.Shields: return L("inventory.class.shields", "Shields");
+                case DeadfireInventoryCategory.Accessories: return L("inventory.class.accessories", "Accessories");
+                case DeadfireInventoryCategory.Capes: return L("inventory.class.capes", "Capes");
+                case DeadfireInventoryCategory.Unique: return L("inventory.class.unique", "Unique");
+                case DeadfireInventoryCategory.Soulbound: return L("inventory.class.soulbound", "Soulbound");
+                case DeadfireInventoryCategory.Artifacts: return L("inventory.class.artifacts", "Artifacts");
+                case DeadfireInventoryCategory.Quest: return L("inventory.class.quest", "Quest & keys");
+                case DeadfireInventoryCategory.Ship: return L("inventory.class.ship", "Ship");
+                case DeadfireInventoryCategory.Other: return L("inventory.class.other", "Other");
+                case DeadfireInventoryCategory.Advanced: return L("inventory.class.advanced", "Advanced gear");
                 default: return category.ToString();
             }
         }
@@ -677,6 +725,8 @@ namespace UnityConsole.Reforged.UI
                 count == 1 ? L("inventory.result.one", "1 item") : L("inventory.result.count", "{0} items", count);
             if (InventoryPageCount > 1)
                 resultCount += "  ·  " + L("inventory.result.page", "Page {0} of {1}", inventoryPage + 1, InventoryPageCount);
+            if (DeadfireInventory.Catalog != null && DeadfireInventory.Catalog.Scanned < DeadfireInventory.Catalog.Input.Count)
+                resultCount = L("inventory.scanning", "Indexing… {0} found", count);
             float summaryLeft = categoryMenu.xMax + 10f;
             GUI.Label(new Rect(summaryLeft, 42f, Mathf.Max(0f, right - summaryLeft - 86f), 25f), resultCount, mutedStyle);
             DrawInventoryButton(new Rect(right - 78f, 42f, 36f, 25f), InventoryControl.PreviousPage, "‹");
@@ -698,6 +748,9 @@ namespace UnityConsole.Reforged.UI
                 return;
             }
 
+            if (count == 0 && DeadfireInventory.Catalog?.Done == true)
+                GUI.Label(new Rect(left, InventoryResultsTop, right - left, 75f),
+                    L("inventory.hint", "Clear the category or try part of the name, the internal ID, or a GUID. Use Advanced gear for hidden templates."), helpStyle);
             for (int row = 0; row < InventoryPageSize; row++)
             {
                 var control = (InventoryControl)((int)InventoryControl.Item0 + row);
@@ -706,7 +759,8 @@ namespace UnityConsole.Reforged.UI
                     break;
                 DeadfireInventoryItem item = inventoryResults[index];
                 DrawInventoryButton(new Rect(left, InventoryResultsTop + row * InventoryRowStep, right - left, 26f),
-                    control, item.Name, selectedInventoryItem == item.ItemId);
+                    control, item.Name + " · " + InventoryCategoryName(item.Category) + " · " +
+                        item.ItemId.ToString("N").Substring(0, 8), selectedInventoryItem == item.ItemId);
             }
         }
 
@@ -719,11 +773,12 @@ namespace UnityConsole.Reforged.UI
             float visibleHeight = 29f;
             switch (inventoryFocused.Value)
             {
+                case InventoryControl.Clear:
                 case InventoryControl.Search: top = 9f; break;
                 case InventoryControl.Category:
                     top = 42f;
                     if (inventoryCategoryOpen)
-                        visibleHeight = InventoryResultsTop - top + InventoryCategories.Length * InventoryRowStep;
+                        top = InventoryResultsTop + (int)pendingInventoryCategory * InventoryRowStep;
                     break;
                 case InventoryControl.PreviousPage:
                 case InventoryControl.NextPage: top = 42f; break;
@@ -749,6 +804,7 @@ namespace UnityConsole.Reforged.UI
                     break;
                 case InventoryControl.Reputation:
                 case InventoryControl.FreeRecipes: top = 349f; break;
+                case InventoryControl.Tools:
                 case InventoryControl.Transfer: top = 380f; break;
                 default:
                     top = InventoryActionsTop;
@@ -782,7 +838,7 @@ namespace UnityConsole.Reforged.UI
             GUI.enabled = previous && IsInventoryControlAvailable(control);
             try
             {
-                if (GUI.Button(rect, LocalAction(label), buttonStyle))
+                if (GUI.Button(rect, LocalAction(label, rect, buttonStyle), buttonStyle))
                     ActivateInventory(control);
             }
             finally { GUI.enabled = previous; }

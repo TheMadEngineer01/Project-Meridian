@@ -19,7 +19,7 @@ namespace UnityConsole.Reforged.Deadfire
         // Discrete choices bound imported values to the same options as the editor.
         private static readonly int[][] Choices = {
             new[] {100, 125, 150, 200, 75}, new[] {100, 75, 50, 25}, new[] {100, 50, 0},
-            new[] {100, 75, 50, 25}, new[] {100, 75, 50, 25}, new[] {100, 0},
+            new[] {100, 75, 50, 25}, new[] {100, 75, 50, 25, 0}, new[] {100, 0},
             new[] {100, 90, 75, 50, 25}, new[] {100, 110, 125, 150}, new[] {100, 150, 200, 300},
             new[] {100, 125, 150, 200}, new[] {100, 200}, new[] {100, 0}, new[] {100, 125, 150, 200, 300, 50}
         };

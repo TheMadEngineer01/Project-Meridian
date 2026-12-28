@@ -17,7 +17,7 @@ namespace UnityConsole.Reforged.UI
         private string toolMessage, profileName = "Custom";
         private ToolkitProfile draft;
         private bool editingToolkit, endToolkitEdit;
-        internal bool EditingToolkit => IsOpen && section == Control.Toolkit && editingToolkit;
+        internal bool EditingToolkit => IsOpen && (section == Control.Toolkit || section == Control.Extensions) && editingToolkit;
         internal void FinishToolkitEdit() => endToolkitEdit = true;
 
         private string ToolkitField(Rect position, string text, int limit)
@@ -113,7 +113,7 @@ namespace UnityConsole.Reforged.UI
 
             float width = Mathf.Max(450, area.width - 34);
             toolHeight = area.height - 16;
-            float height = tool == Tool.Home ? 235 : tool == Tool.Banter ? 490 : tool == Tool.Profiles ? 830 : tool == Tool.Shortcuts ? 505 :
+            float height = tool == Tool.Home ? 235 : tool == Tool.Banter ? 490 : tool == Tool.Profiles ? 830 : tool == Tool.Shortcuts ? 602 :
                 tool == Tool.Combat || tool == Tool.Exploration ? 450 : tool == Tool.Catalogue ? 512 : 325;
             toolScroll = GUI.BeginScrollView(new Rect(area.x + 6, area.y + 6, area.width - 12, area.height - 12),
                 toolScroll, new Rect(0, 0, width, height));
@@ -335,6 +335,8 @@ namespace UnityConsole.Reforged.UI
                     draft.Swap(i, (digit + 1) % 10);
             }
             DrawApply(panel.width, 390);
+            GUI.Label(new Rect(0,486,panel.width,60),L("keys.overrides","These digits belong to the active profile. Use Window settings to change global bindings."),helpStyle);
+            DrawCaptainSettingsShortcut(new Rect(0,550,panel.width,34));
             GUI.Label(new Rect(0, 426, panel.width, 66), L("keys.hint", "Selecting a used key swaps bindings. ! indicates a Deadfire conflict."), helpStyle);
         }
     }

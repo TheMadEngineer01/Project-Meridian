@@ -96,7 +96,7 @@ namespace UnityConsole.Reforged.Deadfire
         private static int AdjustRoll(int rolled, string target, string minimum, string maximum)
         {
             if (rolled != 4 || target != "b_Banter_Ready_p2" || minimum != "n_Banter_Chance_Min_p2" ||
-                maximum != "n_Banter_Chance_Max_p2" || !Enabled ||
+                maximum != "n_Banter_Chance_Max_p2" || (!Enabled && !ExpandedBanterDialogue.ReadyAfterRest) ||
                 GameState.InCombat || GameState.IsCutsceneOrConversationRunning())
                 return rolled;
 
@@ -104,6 +104,7 @@ namespace UnityConsole.Reforged.Deadfire
             if (globals == null || globals.GetVariable(maximum) < 5 || globals.GetVariable("b_Banter_Disabled_p2") != 0)
                 return rolled;
 
+            ExpandedBanterDialogue.ConsumeRestBoost();
             if (PromotedRolls++ == 0)
                 Debug.Log("Reforged mapped an eligible companion banter scheduling roll from 4 to 5.");
             return 5;

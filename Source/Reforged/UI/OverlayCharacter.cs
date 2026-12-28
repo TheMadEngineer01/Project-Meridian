@@ -36,6 +36,8 @@ namespace UnityConsole.Reforged.UI
         private int characterMemberIndex, characterFieldIndex;
         private Guid characterId;
         private string characterValue = string.Empty, characterOriginal, characterStatus;
+        private string characterChoiceFilter = string.Empty, effectiveCharacterValue;
+        private Vector2 characterReviewScroll;
         private IReadOnlyList<DeadfireCharacter.Field> characterFields = Array.Empty<DeadfireCharacter.Field>();
         private IReadOnlyList<DeadfireCharacter.Choice> characterChoices = Array.Empty<DeadfireCharacter.Choice>();
         private DeadfireCharacter.Preview characterPreview;
@@ -52,7 +54,7 @@ namespace UnityConsole.Reforged.UI
             {
                 CharacterControl? control = pointerHelp && characterHovered.HasValue ? characterHovered : characterFocused;
                 if (control == CharacterControl.Value && SelectedCharacterField != null)
-                    return new HelpTopic("character.value", SelectedCharacterField.Name, SelectedCharacterField.Help);
+                    return new HelpTopic("character.value", SelectedCharacterField.Label, SelectedCharacterField.Description);
                 return control.HasValue ? CharacterTopics[(int)control.Value] : null;
             }
         }
@@ -61,7 +63,7 @@ namespace UnityConsole.Reforged.UI
         private bool CharacterEditorAvailable => CharacterReady || DeadfireCharacterCreation.Available;
         private bool CharacterPreviewOpen => characterPreview != null || characterRestorePreview || creationPreview != null;
         private bool ShowCharacterValue => characterOriginal != null && (characterCreationMode ||
-            characterChoices.Count > 0 || !DeadfireCharacter.IsHealthField(SelectedCharacterField));
+            characterChoices.Count > 0 || SelectedCharacterField?.Choices == null);
         private bool CharacterBusy => DeadfireCharacter.IsBusy || DeadfireTravel.IsBusy;
         private DeadfireCharacter.Field SelectedCharacterField => characterFieldIndex < characterFields.Count
             ? characterFields[characterFieldIndex] : null;
@@ -71,6 +73,7 @@ namespace UnityConsole.Reforged.UI
         private void LateUpdate()
         {
             characterAutoHeal.Tick();
+            DeadfireCharacter.TickBattleRecovery();
             DeadfireCharacter.ReleaseRangerGuardIfContextLost();
         }
 
@@ -229,6 +232,7 @@ namespace UnityConsole.Reforged.UI
                     ResetCharacterField();
                     break;
                 case CharacterControl.Preview:
+                    characterReviewScroll = Vector2.zero;
                     if (characterCreationMode)
                     {
                         if (!int.TryParse(characterValue, out int value))
@@ -282,6 +286,8 @@ namespace UnityConsole.Reforged.UI
 
         private void ResetCharacterField()
         {
+            effectiveCharacterValue = null;
+            characterChoiceFilter = string.Empty;
             characterChoices = Array.Empty<DeadfireCharacter.Choice>();
             if (characterCreationMode)
             {
@@ -292,8 +298,9 @@ namespace UnityConsole.Reforged.UI
             else if (DeadfireCharacter.TryRead(characterId, SelectedCharacterField, out characterOriginal, out characterStatus))
             {
                 characterChoices = DeadfireCharacter.ReadChoices(characterId, SelectedCharacterField);
+                effectiveCharacterValue = DeadfireCharacter.EffectiveValue(characterId, SelectedCharacterField);
                 if (SelectedCharacterField?.Choices != null && characterChoices.Count == 0)
-                    characterStatus = "No change is available for this field.";
+                    characterStatus = DeadfireCharacter.ChoiceReason(characterId, SelectedCharacterField, "") ?? SelectedCharacterField.Description;
             }
             characterValue = characterChoices.Count > 0 ? characterChoices[0].Name : characterOriginal ?? string.Empty;
         }
@@ -307,8 +314,22 @@ namespace UnityConsole.Reforged.UI
             for (int index = 0; index < count; index++)
                 if (string.Equals(characterChoices[index].Name, characterValue, StringComparison.CurrentCultureIgnoreCase))
                     before = index;
-            int next = before < 0 ? (step > 0 ? 0 : count - 1) : (before + step + count) % count;
-            characterValue = characterChoices[next].Name;
+            if (before < 0) characterChoiceFilter = characterValue.Trim();
+            if (before < 0) before = step > 0 ? -1 : 0;
+            for (int distance = 1; distance <= count; distance++)
+            {
+                int next = (before + step * distance + count) % count;
+                var option = characterChoices[next];
+                if (characterChoiceFilter.Length != 0 &&
+                    option.Name.IndexOf(characterChoiceFilter, StringComparison.CurrentCultureIgnoreCase) < 0 &&
+                    option.Identity.IndexOf(characterChoiceFilter, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                characterValue = option.Name;
+                characterStatus = option.Restriction ?? (characterChoiceFilter.Length == 0 ? null :
+                    L("character.match", "Filter “{0}”. Clear the value and use an arrow to show all choices.", characterChoiceFilter));
+                return;
+            }
+            characterStatus = DeadfireCharacter.ChoiceReason(characterId, SelectedCharacterField, characterChoiceFilter) ??
+                L("character.nomatch", "No match. Clear the value and use an arrow to show all choices.");
         }
 
         private void ConfirmCharacterAction()
@@ -337,7 +358,7 @@ namespace UnityConsole.Reforged.UI
                     if (error == null)
                         characterCheckpoint = null;
                     ResetCharacterField();
-                    characterStatus = error ?? "Restored the character checkpoint.";
+                    characterStatus = error ?? L("party.reject.restored", "Character checkpoint restored.");
                 }));
                 return;
             }
@@ -360,7 +381,7 @@ namespace UnityConsole.Reforged.UI
                 if (checkpoint != null)
                     characterCheckpoint = checkpoint;
                 ResetCharacterField();
-                characterStatus = error ?? "Character updated. The pre-edit checkpoint is available to restore.";
+                characterStatus = error ?? L("party.reject.saved", "Character updated. Restore the checkpoint to undo the change.");
                 if (error == null && (DeadfireCharacterCreation.Available || Game.UI.UIPartyManager.Instance?.IsVisible == true ||
                     Game.UI.UICharacterCustomizeManager.Instance?.IsVisible == true))
                     Close();
@@ -388,14 +409,19 @@ namespace UnityConsole.Reforged.UI
                     : creationPreview != null
                         ? $"{creationPreview.Field.Name}\n{creationPreview.Before} → {creationPreview.After}\n" +
                             L("character.creation.draft", "Deadfire keeps the native draft open.")
-                        : $"{characterPreview.CharacterName} · {characterPreview.Field.Name}\n{characterPreview.Before} → {characterPreview.After}\n" +
+                        : $"{characterPreview.CharacterName} · {characterPreview.Field.Label}\n{characterPreview.Before} → {characterPreview.After}\n" +
                             (characterPreview.Choice?.RequiresRangerCheckpoint == true
-                                ? L("character.ranger.warning", "Canceling native retraining restores the checkpoint. Saving resumes after completion or restoration.")
+                                ? L("character.guard.warning", "Canceling retraining restores the checkpoint. Complete or restore to resume saving.")
                                 : characterPreview.CanUndoDirect ? L("character.undo.warning", "Undo restores the previous live value.") :
                                     L("character.save.warning", "A separate save will preserve the previous state."));
-                float detailHeight = DeadfireCharacter.IsHealthField(characterPreview?.Field)
-                    ? Mathf.Max(72f, Mathf.Ceil(helpStyle.CalcHeight(new GUIContent(detail), width))) : 72f;
-                GUI.Label(new Rect(x, y + 36f, width, detailHeight), detail, helpStyle);
+                if (!string.IsNullOrEmpty(characterPreview?.Choice?.Detail))
+                    detail += "\n" + characterPreview.Choice.Detail;
+                float fullHeight = Mathf.Max(72f, Mathf.Ceil(helpStyle.CalcHeight(new GUIContent(detail), width - 22f)));
+                float detailHeight = Mathf.Min(fullHeight, Mathf.Max(72f, area.height - 108f));
+                characterReviewScroll = GUI.BeginScrollView(new Rect(x, y + 36f, width, detailHeight),
+                    characterReviewScroll, new Rect(0f, 0f, width - 22f, fullHeight));
+                GUI.Label(new Rect(0f, 0f, width - 22f, fullHeight), detail, helpStyle);
+                GUI.EndScrollView();
                 DrawCharacterButton(new Rect(x, y + 46f + detailHeight, 90f, 28f), CharacterControl.Confirm, characterRestorePreview ? "Restore" : "Apply");
                 DrawCharacterButton(new Rect(x + 98f, y + 46f + detailHeight, 90f, 28f), CharacterControl.Cancel, "Cancel");
                 return;
@@ -414,11 +440,13 @@ namespace UnityConsole.Reforged.UI
             GUI.Label(new Rect(x + headingOffset, y, width - headingOffset, 28f), name, headingStyle);
             DrawCharacterButton(new Rect(x, y + 41f, 28f, 28f), CharacterControl.PreviousField, "‹");
             DrawCharacterButton(new Rect(x + 34f, y + 41f, 28f, 28f), CharacterControl.NextField, "›");
-            string fieldName = characterCreationMode ? SelectedCreationField?.Name : SelectedCharacterField?.Name;
+            string fieldName = characterCreationMode ? SelectedCreationField?.Name : SelectedCharacterField?.Label;
             GUI.Label(new Rect(x + 70f, y + 41f, width - 70f, 28f), fieldName ?? string.Empty, bodyStyle);
             if (characterOriginal != null)
             {
                 string current = L("character.current", "Current value: {0}", characterOriginal);
+                if (effectiveCharacterValue != null)
+                    current = L("character.effective", "Base: {0}  ·  With modifiers: {1}", characterOriginal, effectiveCharacterValue);
                 bool healthField = !characterCreationMode && DeadfireCharacter.IsHealthField(SelectedCharacterField);
                 float currentHeight = healthField
                     ? Mathf.Max(24f, Mathf.Ceil(partyDetailsStyle.CalcHeight(new GUIContent(current), width))) : 24f;
@@ -440,7 +468,13 @@ namespace UnityConsole.Reforged.UI
                 if (Event.current.type == EventType.MouseDown && valueArea.Contains(Event.current.mousePosition))
                     ActivateCharacter(CharacterControl.Value);
                 GUI.SetNextControlName(CharacterValueField);
-                characterValue = GUI.TextField(valueArea, characterValue, 96, entryStyle);
+                string typed = GUI.TextField(valueArea, characterValue, characterChoices.Count > 0 ? 512 : 96, entryStyle);
+                if (typed != characterValue)
+                {
+                    characterValue = typed;
+                    characterChoiceFilter = string.Empty;
+                    characterStatus = null;
+                }
                 if (focusingCharacterValue && GUI.GetNameOfFocusedControl() != CharacterValueField)
                     GUI.FocusControl(CharacterValueField);
                 if (!focusingCharacterValue && GUI.GetNameOfFocusedControl() == CharacterValueField)
@@ -470,7 +504,7 @@ namespace UnityConsole.Reforged.UI
             try
             {
                 GUI.enabled = previous && active;
-                clicked = GUI.Button(area, new GUIContent(LocalAction(label), CharacterTopics[(int)control].Description), buttonStyle);
+                clicked = GUI.Button(area, new GUIContent(LocalAction(label, area, buttonStyle), CharacterTopics[(int)control].Description), buttonStyle);
             }
             finally { GUI.enabled = previous; }
             if (clicked)

@@ -1,8 +1,8 @@
 using System.Reflection;
 
-[assembly: AssemblyTitle("Unity Console: Reforged")]
-[assembly: AssemblyProduct("Unity Console: Reforged")]
+[assembly: AssemblyTitle("Unity Console: Reforged — The Captain’s Toolkit")]
+[assembly: AssemblyProduct("Unity Console: Reforged — The Captain’s Toolkit")]
 [assembly: AssemblyCompany("The Mad Engineer")]
-[assembly: AssemblyVersion("2.0.0.0")]
-[assembly: AssemblyFileVersion("2.0.0.0")]
-[assembly: AssemblyInformationalVersion("2.0.0")]
+[assembly: AssemblyVersion("5.1.0.0")]
+[assembly: AssemblyFileVersion("5.1.0.0")]
+[assembly: AssemblyInformationalVersion("5.1.0")]

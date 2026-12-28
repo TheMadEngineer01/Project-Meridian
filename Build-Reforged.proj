@@ -80,6 +80,8 @@
       <_Reference Include="$(_Managed)\UnityEngine.CoreModule.dll"/>
       <_Reference Include="$(_Managed)\UnityEngine.InputLegacyModule.dll"/>
       <_Reference Include="$(_Managed)\UnityEngine.IMGUIModule.dll"/>
+      <_Reference Include="$(_Managed)\UnityEngine.ImageConversionModule.dll"/>
+      <_Reference Include="$(_Managed)\UnityEngine.PhysicsModule.dll"/>
       <_Reference Include="$(_Managed)\UnityEngine.TextRenderingModule.dll"/>
       <_Reference Include="$(_Managed)\UnityEngine.UIModule.dll"/>
       <_Reference Include="$(_Managed)\UnityEngine.UI.dll"/>
@@ -100,74 +102,11 @@
       <_Response>$(_Destination)\Compile.rsp</_Response>
     </PropertyGroup>
     <ItemGroup Condition="'$(Loader)' != 'UmmBridge'">
-      <!-- The order is part of the deterministic release compiler input. -->
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\Expanded*.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\Toolkit*.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\UI\OverlayExpanded*.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\UI\OverlayToolkit*.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\UI\OverlayLocaliz*.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\UI\OverlayAppearance*.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireAchievements.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireAuthoredRoutes.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireBoardingRecovery.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireCharacter.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireCharacterAnimal.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireCharacterCreation.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireCharacterOptions.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireCharacterRanger.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireConsole.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireCrewCondition.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireCrewHealth.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireCrewTraining.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireDialogue.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireEnchantments.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireEquipmentInspector.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireGameRules.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireGlobals.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireInventory.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireInventoryOrder.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireInventoryTransfer.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireItemExport.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireLegacyOptions.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireLocalTravel.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireMapActions.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireMapTraversal.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireParty.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfirePartyRecovery.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireQuests.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireRangerCompanionLifecycle.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireReputation.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireShipAccess.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireShipAcquisition.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireShipCapacity.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireShipDuel.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireShipDuelInjuries.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireShipEquipment.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireShipService.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireTime.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireTravel.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Deadfire\DeadfireWallet.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Host\HostCompatibility.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\Host\NativeInputGate.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Deadfire\*.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\UI\*.cs"/>
+      <_SharedSource Include="$(_SourceRoot)\Host\*.cs" Exclude="$(_SourceRoot)\Host\ReleaseAssemblyInfo.cs;$(_SourceRoot)\Host\ReforgedBepInExHost.cs"/>
       <_SharedSource Include="$(_SourceRoot)\Host\ReforgedBepInExHost.cs" Condition="'$(Loader)' == 'BepInEx'"/>
-      <_SharedSource Include="$(_SourceRoot)\Host\ReforgedRuntime.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\UI\OverlayBoarding.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\UI\OverlayCharacter.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\UI\OverlayEdits.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\UI\OverlayEnchantments.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\UI\OverlayEquipmentInspector.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\UI\OverlayGameRules.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\UI\OverlayInventory.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\UI\OverlayInventoryReputation.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\UI\OverlayInventoryTransfer.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\UI\OverlayMapControls.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\UI\OverlayQuest.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\UI\OverlayShip.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\UI\OverlayShipOperations.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\UI\OverlayShortcuts.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\UI\OverlayStory.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\UI\OverlayTravel.cs"/>
-      <_SharedSource Include="$(_SourceRoot)\UI\OverlayWindow.cs"/>
+      <_Argument Include="&quot;/resource:$(MSBuildProjectDirectory)\Art\Defiant.png,Meridian.Defiant.png&quot;"/>
     </ItemGroup>
     <ItemGroup>
       <_VariantSource Include="$(_SourceRoot)\Host\ReleaseAssemblyInfo.cs"/>

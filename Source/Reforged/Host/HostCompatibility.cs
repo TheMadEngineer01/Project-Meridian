@@ -25,27 +25,33 @@ namespace UnityConsole.Reforged.Host
         {
             if (Application.platform != RuntimePlatform.WindowsPlayer || IntPtr.Size != 8 ||
                 Type.GetType("Mono.Runtime") == null || Application.unityVersion != UnityVersion)
-                throw new InvalidOperationException("Reforged requires the pinned Deadfire Windows x64 Unity Mono runtime.");
+                throw new InvalidOperationException("Runtime mismatch. Requires Windows x64 Mono and Unity " + UnityVersion +
+                    ". Detected " + Application.platform + " / Unity " + Application.unityVersion + ".");
 
             string gameRoot = Path.GetDirectoryName(Application.dataPath);
             string executable = Path.Combine(gameRoot, "PillarsOfEternityII.exe");
             string assembly = Path.Combine(Application.dataPath, "Managed", "Assembly-CSharp.dll");
             string gameVersion = FileVersionInfo.GetVersionInfo(executable).ProductVersion;
+            CheckGameBuild(gameVersion, Hash(assembly), AssemblyName.GetAssemblyName(assembly).FullName, typeof(Game.GameInput).Assembly.FullName);
+            VerifyLoader(loader);
+            return gameVersion;
+        }
+
+        internal static void CheckGameBuild(string gameVersion, string digest, string diskIdentity, string loadedIdentity)
+        {
             string expectedAssembly;
             if (gameVersion == GogVersion)
                 expectedAssembly = GogAssembly;
             else if (gameVersion == SteamVersion)
                 expectedAssembly = SteamAssembly;
             else
-                throw new InvalidOperationException("The installed Deadfire product build is outside the Reforged compatibility baseline.");
+                throw new InvalidOperationException("Unsupported Deadfire build " + (gameVersion ?? "unknown") +
+                    ". Expected GOG " + GogVersion + " or Steam " + SteamVersion + ".");
 
-            if (AssemblyName.GetAssemblyName(assembly).FullName != GameAssemblyIdentity ||
-                !string.Equals(Hash(assembly), expectedAssembly, StringComparison.OrdinalIgnoreCase) ||
-                typeof(Game.GameInput).Assembly.FullName != GameAssemblyIdentity)
-                throw new InvalidOperationException("The Deadfire game assembly differs from the pinned product build.");
-
-            VerifyLoader(loader);
-            return gameVersion;
+            if (diskIdentity != GameAssemblyIdentity || loadedIdentity != GameAssemblyIdentity ||
+                !string.Equals(digest, expectedAssembly, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Assembly-CSharp.dll mismatch for Deadfire " + gameVersion +
+                    ". Verify the installation and check for assembly patchers. SHA-256 " + digest + ".");
         }
 
         private static void VerifyLoader(ReforgedLoader loader)

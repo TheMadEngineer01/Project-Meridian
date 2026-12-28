@@ -74,6 +74,7 @@ namespace UnityConsole.Reforged.Deadfire
                 Patch(AccessTools.DeclaredMethod(typeof(SaveGameMetadata), "SavePartyPortraits", Type.EmptyTypes),
                     transpiler: Hook(nameof(KeepStockSaveThumbnails)));
                 InstallPresentation();
+                DeadfireCharacter.InstallPartyRules(owner);
                 installed = true;
             }
             catch
@@ -90,6 +91,7 @@ namespace UnityConsole.Reforged.Deadfire
             enabledSession = Guid.Empty;
             selectedLimit = NativeLimit;
             restoringPrimary = null;
+            DeadfireCharacter.StopPartyRules();
             ClosePresentation();
             foreach (MethodInfo method in PatchedMethods)
             {

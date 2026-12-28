@@ -188,7 +188,7 @@ namespace UnityConsole.Reforged.UI
             DeadfireQuestRow selected = SelectedQuest;
             if (selected == null)
             {
-                GUI.Label(new Rect(x, y + 4f, width, 36f), "No started quests in this journal.", helpStyle);
+                GUI.Label(new Rect(x, y + 4f, width, 36f), L("caption.noStartedQuestsIn", "No started quests in this journal."), helpStyle);
             }
             else
             {
@@ -221,7 +221,7 @@ namespace UnityConsole.Reforged.UI
         {
             if (objectives.Count == 0)
             {
-                GUI.Label(area, "No objectives recorded.", helpStyle);
+                GUI.Label(area, L("caption.noObjectivesRecorded", "No objectives recorded."), helpStyle);
                 return;
             }
 
@@ -259,7 +259,7 @@ namespace UnityConsole.Reforged.UI
                 DeadfireDialogue.DisplayName(SelectedSpeaker), headingStyle);
             DrawStoryButton(new Rect(x, y + 71f, 190f, 25f), StoryControl.DialogueBranch, DescribeDialogueEntry(SelectedBranch));
             DrawStoryButton(new Rect(x + 200f, y + 71f, 153f, 25f), StoryControl.OpenDialogue, "Preview conversation");
-            GUI.Label(new Rect(x, y + 105f, area.width, 36f), "Replay can open an eligible authored line before you choose a response.", helpStyle);
+            GUI.Label(new Rect(x, y + 105f, area.width, 36f), L("caption.replayCanOpenAn", "Replay can open an eligible authored line before you choose a response."), helpStyle);
             DrawStoryButton(new Rect(x, y + 145f, 183f, 26f), StoryControl.DialogueDebug,
                 DeadfireLegacyOptions.DialogueDebugEnabled ? "Localization debug · On" : "Localization debug · Off");
             if (dialogueDebugEdits.HasUndo)

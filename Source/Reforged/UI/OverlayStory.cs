@@ -51,7 +51,7 @@ namespace UnityConsole.Reforged.UI
             new HelpTopic("story.rules.difficulty", "Difficulty", "Preview the next native difficulty. The preview includes world effects and recovery."),
             new HelpTopic("story.rules.scaling", "Level scaling", "Preview cycling between no scaling, critical path, and all encounters."),
             new HelpTopic("story.rules.up", "Scale upwards", "Preview changing whether level-scaled encounters only scale upwards."),
-            new HelpTopic("story.rules.expert", "Expert Mode", "Preview ending Expert Mode when an active challenge permits it."),
+            new HelpTopic("story.rules.expert", "Expert Mode", "Preview switching Expert Mode. Pause achievement reporting before enabling it."),
             new HelpTopic("story.rules.wael", "Wael's Challenge", "Preview changing the native challenge that hides combat numbers."),
             new HelpTopic("story.quest.search", "Find a quest", "Search by title, developer name, or quest ID."),
             new HelpTopic("story.quest.catalogue", "Quest catalogue", "Switch between your journal and all loaded quests, including quests you have not started."),
@@ -526,6 +526,9 @@ namespace UnityConsole.Reforged.UI
                     ? storyCheckpoint.Label + "\n" + L("character.restore.warning", "Return to {0}. Restoring discards later progress.", storyCheckpoint.MapName)
                     : $"{storyPreview.Entry.Name}\n{storyPreview.Entry.CurrentValue} → {storyPreview.NewValue}\n" +
                         L("story.globals.checkpoint", "Reforged will create a separate save before writing the stored value.");
+                if (storyPreview != null || HasStructuredStoryPreview || storyCommandPreview != null)
+                    GUI.Label(new Rect(x, y + 169f, width, 62f),
+                        L("insight.indirect", "Indirect script, quest and relationship outcomes are unknown. Preview runs no scripts."), helpStyle);
                 GUI.Label(new Rect(x, y + 41f, width, 86f), description, helpStyle);
                 DrawStoryButton(new Rect(x, y + 130f, 92f, 28f), StoryControl.Confirm, storyRestorePreview ? "Restore" : "Apply");
                 DrawStoryButton(new Rect(x + 100f, y + 130f, 92f, 28f), StoryControl.Cancel, "Cancel");
@@ -605,7 +608,7 @@ namespace UnityConsole.Reforged.UI
         {
             if (!DeadfireAchievements.TryRead(out DeadfireAchievements.State state))
             {
-                GUI.Label(new Rect(x, y + 49f, width, 40f), "This save's cheat and achievement settings are unavailable.", helpStyle);
+                GUI.Label(new Rect(x, y + 49f, width, 40f), L("caption.thisSaveCheatAnd", "This save's cheat and achievement settings are unavailable."), helpStyle);
                 return;
             }
 
@@ -613,7 +616,7 @@ namespace UnityConsole.Reforged.UI
             float columnWidth = (width - columnGap) / 2f;
             float reportingX = x + columnWidth + columnGap;
             float buttonWidth = Mathf.Min(columnWidth, 180f);
-            GUI.Label(new Rect(x, y + 49f, columnWidth, 27f), "Cheats", headingStyle);
+            GUI.Label(new Rect(x, y + 49f, columnWidth, 27f), L("caption.cheats", "Cheats"), headingStyle);
             GUI.Label(new Rect(x, y + 80f, columnWidth, 23f), state.Cheats ? "Enabled" : "Disabled", helpStyle);
             DrawStoryButton(new Rect(x, y + 109f, buttonWidth, 27f),
                 state.Cheats ? StoryControl.DisableCheats : StoryControl.EnableCheats,
@@ -621,9 +624,9 @@ namespace UnityConsole.Reforged.UI
             if (cheatEdits.HasUndo)
                 DrawStoryButton(new Rect(x, y + 145f, buttonWidth, 27f), StoryControl.UndoCheats, "Undo Cheats");
             else if (!state.IndependentCheatsAvailable || (!state.Cheats && !state.CanEnableCheats))
-                GUI.Label(new Rect(x, y + 143f, columnWidth, 46f), "Cheat changes are unavailable here.", helpStyle);
+                GUI.Label(new Rect(x, y + 143f, columnWidth, 46f), L("caption.cheatChangesAreUnavailable", "Cheat changes are unavailable here."), helpStyle);
 
-            GUI.Label(new Rect(reportingX, y + 49f, columnWidth, 27f), "Achievements", headingStyle);
+            GUI.Label(new Rect(reportingX, y + 49f, columnWidth, 27f), L("caption.achievements", "Achievements"), headingStyle);
             GUI.Label(new Rect(reportingX, y + 80f, columnWidth, 23f),
                 state.Eligible ? "Reporting enabled" : "Reporting disabled", helpStyle);
             DrawStoryButton(new Rect(reportingX, y + 109f, buttonWidth, 27f),
@@ -636,7 +639,7 @@ namespace UnityConsole.Reforged.UI
 
         private void DrawStoryConsole(float x, float y, float width)
         {
-            GUI.Label(new Rect(x, y + 49f, width, 26f), "Native console command", headingStyle);
+            GUI.Label(new Rect(x, y + 49f, width, 26f), L("caption.nativeConsoleCommand", "Native console command"), headingStyle);
             storyCommand = DrawStoryField(new Rect(x, y + 84f, width, 26f), StoryControl.Command, StoryCommandField, storyCommand, 512);
             DrawStoryButton(new Rect(x, y + 122f, 143f, 27f), StoryControl.RunCommand, "Preview Command");
             float recoveryX = x;
@@ -700,7 +703,7 @@ namespace UnityConsole.Reforged.UI
                         alignment = TextAnchor.MiddleCenter,
                         padding = new RectOffset(3, 3, 0, 0)
                     };
-                clicked = GUI.Button(rect, new GUIContent(LocalAction(label), StoryTopics[(int)control].Description), compactStoryButton);
+                clicked = GUI.Button(rect, new GUIContent(LocalAction(label, rect, compactStoryButton), StoryTopics[(int)control].Description), compactStoryButton);
             }
             finally { GUI.enabled = previous; }
             if (clicked)

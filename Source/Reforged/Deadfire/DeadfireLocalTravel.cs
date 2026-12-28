@@ -11,7 +11,7 @@ using UnityEngine.SceneManagement;
 
 namespace UnityConsole.Reforged.Deadfire
 {
-    internal static class DeadfireLocalTravel
+    internal static partial class DeadfireLocalTravel
     {
         private const float PlacementTolerance = 0.25f;
         private const float StablePositionTolerance = 0.02f;
@@ -27,10 +27,11 @@ namespace UnityConsole.Reforged.Deadfire
             internal readonly Guid MapId, SessionId;
             internal readonly int SceneLoads;
             internal readonly Placement[] Placements;
+            internal readonly Vector3? Point;
             internal string MapName { get; }
             internal int PartyCount => Placements.Length;
 
-            internal Preview(Player player, PartyManager party, MapGameData map, Scene scene, Placement[] placements)
+            internal Preview(Player player, PartyManager party, MapGameData map, Scene scene, Placement[] placements, Vector3? point = null)
             {
                 Player = player;
                 Party = party;
@@ -39,6 +40,7 @@ namespace UnityConsole.Reforged.Deadfire
                 SessionId = player.SessionID;
                 SceneLoads = GameState.NumSceneLoads;
                 Placements = placements;
+                Point = point;
                 MapName = map.GetDisplayName();
             }
 
@@ -104,7 +106,7 @@ namespace UnityConsole.Reforged.Deadfire
         {
             if (IsBusy || DeadfireTravel.IsBusy || !Matches(preview, false, out Preview ready))
             {
-                completed?.Invoke(null, "The movement order or party changed. Open a fresh preview.");
+                completed?.Invoke(null, UI.OverlayLocalization.Text("mark.changed", "The movement order or party changed. Open a fresh preview."));
                 yield break;
             }
 
@@ -118,7 +120,7 @@ namespace UnityConsole.Reforged.Deadfire
                 if (takePause)
                     timer.IsUiPaused = true;
                 if (timer == null || !timer.IsPaused || !Matches(ready, true, out _))
-                    error = "Deadfire could not hold the party and its movement order safely.";
+                    error = UI.OverlayLocalization.Text("mark.pause", "Deadfire could not hold the party and its movement order safely.");
                 else
                 {
                     yield return DeadfireTravel.CreateCheckpoint(CheckpointLabel, (saved, failure) =>
@@ -127,11 +129,11 @@ namespace UnityConsole.Reforged.Deadfire
                         error = failure;
                     });
                     if (checkpoint == null)
-                        error = error ?? "Deadfire did not confirm the pre-travel checkpoint.";
+                        error = error ?? UI.OverlayLocalization.Text("mark.noSave", "Deadfire did not confirm the pre-travel checkpoint.");
                     else if (timer == null || !timer.IsPaused || !Matches(ready, true, out Preview confirmed))
-                        error = "The party or movement order changed during the checkpoint. The party stayed in place.";
+                        error = UI.OverlayLocalization.Text("mark.stale", "The party or movement order changed during the checkpoint. The party stayed in place.");
                     else if (!TryCommit(confirmed))
-                        error = "Local travel did not finish. Restore the pre-travel checkpoint to return to the saved state.";
+                        error = UI.OverlayLocalization.Text("mark.failed", "Local travel did not finish. Restore the pre-travel checkpoint to return to the saved state.");
                 }
             }
             finally
@@ -193,13 +195,32 @@ namespace UnityConsole.Reforged.Deadfire
         private static bool Matches(Preview expected, bool checkOrigins, out Preview live)
         {
             live = null;
-            if (expected == null || !TryPreview(out live, out _) || !expected.SameScope(live) ||
+            if (expected == null || !(expected.Point.HasValue ? TryPoint(expected.Point.Value, out live, out _) :
+                TryPreview(out live, out _)) || !expected.SameScope(live) ||
                 expected.Placements.Length != live.Placements.Length)
                 return false;
             for (int index = 0; index < expected.Placements.Length; index++)
                 if (!expected.Placements[index].Matches(live.Placements[index], checkOrigins))
                     return false;
             return true;
+        }
+
+        internal static bool CrossesExit(SceneTransition[] walkTransitions, Vector3 from, Vector3 to, float radius)
+        {
+            foreach (SceneTransition transition in walkTransitions)
+            {
+                if (transition == null || !transition.gameObject.activeInHierarchy) continue;
+                var collider = transition.GetComponent<Collider>();
+                var box = collider != null ? collider.bounds :
+                    new Bounds(transition.transform.position, new Vector3(2f, 3f, 2f));
+                box.Expand(Mathf.Max(0.35f, radius * 2));
+                if (box.Contains(to)) return true;
+                Vector3 path = to - from;
+                if (path.sqrMagnitude > 0.00001f && !box.Contains(from) &&
+                    box.IntersectRay(new Ray(from, path.normalized), out float distance) && distance <= path.magnitude)
+                    return true;
+            }
+            return false;
         }
 
         private static bool TryCommit(Preview preview)

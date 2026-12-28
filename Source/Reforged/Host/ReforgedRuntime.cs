@@ -81,6 +81,7 @@ namespace UnityConsole.Reforged.Host
                 if (!AcquireLease())
                     throw new InvalidOperationException("Another Reforged host already owns this game process.");
 
+                CaptainPrivacy.Start();
                 try
                 {
                     DeadfireAchievements.Initialize(new Harmony(PluginId + ".achievements"));
@@ -91,12 +92,13 @@ namespace UnityConsole.Reforged.Host
                     warning("Reforged's independent cheat settings are unavailable: " + error.GetBaseException().Message);
                 }
 
-                info("REFORGED_HOST_ADMITTED loader=" + loader + " activation=" + leaseToken);
+                info("REFORGED_HOST_ADMITTED loader=" + loader + " activation=" + leaseToken + " build=" + admittedVersion);
                 return true;
             }
             catch (Exception error)
             {
-                errorLog("Reforged host refused: " + error.GetBaseException().Message);
+                errorLog("Reforged host refused: loader=" + loader + " build=" + (admittedVersion ?? Application.version) +
+                    ". Gameplay edits unavailable. " + error.GetBaseException().Message);
                 Shutdown();
                 return false;
             }
@@ -145,15 +147,17 @@ namespace UnityConsole.Reforged.Host
                 }
 
                 inputGate.AdvanceRelease();
+                Overlay.TickCaptain();
+                Overlay.TickInterfaceScale();
+                Overlay.TickExploration(inputGate.CapturesGameInput);
 
                 bool controllerChord = inputGate.ControllerHeld(GamepadButton.LeftStick) &&
                     inputGate.ControllerHeld(GamepadButton.RightStick);
                 bool controllerToggle = controllerChord && !priorControllerChord;
                 priorControllerChord = controllerChord;
 
-                bool keyboardToggle = NativeInputGate.KeyboardPressed(KeyCode.F8) &&
-                    (NativeInputGate.KeyboardHeld(KeyCode.LeftControl) || NativeInputGate.KeyboardHeld(KeyCode.RightControl));
-                if (controllerToggle || keyboardToggle)
+                int shortcut = Overlay.ReadCaptainShortcut(!inputGate.CapturesGameInput);
+                if (controllerToggle || shortcut == 0)
                 {
                     if (Overlay.IsOpen)
                         CloseOverlay();
@@ -164,27 +168,15 @@ namespace UnityConsole.Reforged.Host
 
                 if (Overlay.IsOpen)
                     NavigateFromCurrentInput();
-                else if (Overlay.GameplayShortcutsEnabled && !inputGate.CapturesGameInput &&
-                    (NativeInputGate.KeyboardHeld(KeyCode.LeftControl) || NativeInputGate.KeyboardHeld(KeyCode.RightControl)) &&
-                    (NativeInputGate.KeyboardHeld(KeyCode.LeftAlt) || NativeInputGate.KeyboardHeld(KeyCode.RightAlt)))
-                {
-                    for (int key = 0; key <= 9; key++)
-                    {
-                        if (!NativeInputGate.KeyboardPressed((KeyCode)((int)KeyCode.Alpha0 + key)))
-                            continue;
-                        int action = ToolkitProfile.Current.Action(key);
-                        if (action != 0 && !ToolkitProfile.Conflict(key))
-                            Overlay.PreviewGameplayShortcut(action);
-                        break;
-                    }
-                }
+                else if (shortcut > 0)
+                    Overlay.InvokeCaptainShortcut(shortcut);
             }
             catch (Exception error)
             {
                 Exception failure = error.GetBaseException();
                 var method = failure.TargetSite;
                 string location = method?.DeclaringType == null ? string.Empty : $" at {method.DeclaringType.Name}.{method.Name}";
-                errorLog($"Reforged input released after {failure.GetType().Name} during {phase}{location}.");
+                errorLog($"Reforged input released after {failure.GetType().Name} during {phase}{location}. Loader={loader}, build={admittedVersion}.");
                 Shutdown();
             }
         }
@@ -244,7 +236,13 @@ namespace UnityConsole.Reforged.Host
             ControllerNavigation held = ReadControllerNavigation();
             ControllerNavigation pressed = held & ~priorControllerNavigation;
             priorControllerNavigation = held;
-            if (Overlay.EditingToolkit && pressed == ControllerNavigation.None)
+            if (Overlay.CaptainCapturing)
+            {
+                if ((pressed & ControllerNavigation.Back) != 0)
+                    Overlay.Navigate(OverlayNavigation.Back);
+                return;
+            }
+            if (Overlay.EditingToolkit && !Overlay.CaptainOwnsFocus && pressed == ControllerNavigation.None)
             {
                 if (NativeInputGate.KeyboardPressed(KeyCode.Return) ||
                     NativeInputGate.KeyboardPressed(KeyCode.KeypadEnter) ||
@@ -335,10 +333,17 @@ namespace UnityConsole.Reforged.Host
         internal void Shutdown()
         {
             bool wasOwner = ownsLease;
+            if(wasOwner)CaptainPrivacy.Stop();
             SceneManager.activeSceneChanged -= OnActiveSceneChanged;
             try
             {
                 CloseOverlay();
+                if (Overlay != null)
+                {
+                    Overlay.ShutdownExploration();
+                    Overlay.ResetNativeInterface();
+                    Overlay.ExitCaptain();
+                }
             }
             catch (Exception error)
             {

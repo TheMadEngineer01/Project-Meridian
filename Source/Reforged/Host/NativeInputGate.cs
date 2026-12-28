@@ -13,10 +13,12 @@ namespace UnityConsole.Reforged.Host
     internal sealed class NativeInputGate : IDisposable
     {
         private const string PatchOwner = "unityconsole.reforged.input";
+        private static KeyCode lastShortcut;
+        internal static void RememberShortcut(KeyCode key) => lastShortcut = key;
         private static readonly KeyCode[] OverlayKeys = {
-            KeyCode.F8, KeyCode.Escape, KeyCode.Return, KeyCode.KeypadEnter, KeyCode.Space,
+            KeyCode.Escape, KeyCode.Return, KeyCode.KeypadEnter, KeyCode.Space,
             KeyCode.UpArrow, KeyCode.DownArrow, KeyCode.LeftArrow, KeyCode.RightArrow,
-            KeyCode.PageUp, KeyCode.PageDown, KeyCode.Mouse0, KeyCode.Mouse1, KeyCode.Mouse2
+            KeyCode.Insert, KeyCode.Home, KeyCode.PageUp, KeyCode.PageDown, KeyCode.Mouse0, KeyCode.Mouse1, KeyCode.Mouse2
         };
         private static readonly GamepadButton[] OverlayButtons = {
             GamepadButton.Up, GamepadButton.Down, GamepadButton.Left, GamepadButton.Right,
@@ -148,7 +150,8 @@ namespace UnityConsole.Reforged.Host
 
         private ulong ReadOverlayInputMask()
         {
-            ulong mask = 0;
+            ulong mask = lastShortcut != KeyCode.None && KeyboardHeld(lastShortcut) ? 1UL << 63 : 0;
+            if (mask == 0) lastShortcut = KeyCode.None;
             for (int i = 0; i < OverlayKeys.Length; i++)
                 if (KeyboardHeld(OverlayKeys[i]))
                     mask |= 1UL << i;

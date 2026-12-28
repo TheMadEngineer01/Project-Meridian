@@ -14,7 +14,7 @@ namespace UnityConsole.Reforged.Deadfire
     internal static partial class DeadfireCharacter
     {
         private const string RangerSaveGuardId = "unityconsole.reforged.ranger-allocation";
-        private const string RangerSavePause = "Saving is paused until Ranger retraining finishes or its checkpoint is restored.";
+        private static string RangerSavePause => PartyText("guard.busy", "Saving is paused until retraining ends or its checkpoint is restored.");
         private static readonly Guid GhostHeartSubclassId = new Guid("ed5dd843-caaa-4ab7-b41b-f8953fe9b09f");
         private static readonly MethodInfo NativeSave = AccessTools.DeclaredMethod(typeof(SaveLoadManager),
             nameof(SaveLoadManager.SaveGame), new[] { typeof(SaveLoadManager.SaveGameType), typeof(string) });
@@ -29,6 +29,8 @@ namespace UnityConsole.Reforged.Deadfire
             internal DeadfireTravelCheckpoint Checkpoint;
             internal UICharacterCreationManager Window;
             internal Guid PlayerSession;
+            internal Guid PrimaryId;
+            internal Guid[] StoryGrants;
             internal int Level, Experience;
             internal bool ObservedFinish, Restoring, LoggedSaveRefusal;
             internal bool HasRanger;
@@ -43,7 +45,8 @@ namespace UnityConsole.Reforged.Deadfire
                 Edit.Player.SessionID == PlayerSession && Edit.SceneLoads == GameState.NumSceneLoads;
 
             internal bool MatchesActor => MatchesPlayer && Edit.Character != null &&
-                Edit.Player.GetComponent<CharacterStatsMutable>() == Edit.Character &&
+                (PrimaryId == Guid.Empty ? Edit.Player.GetComponent<CharacterStatsMutable>() == Edit.Character :
+                    ActivePrimary(Edit.Character)?.PartyMemberReferenceGuid == PrimaryId) &&
                 Edit.Character.GetUniqueID() == Edit.CharacterId;
 
             internal bool OwnWindow => Window != null && Window.IsVisible && Window.TargetCharacter == Edit.Character.gameObject &&
@@ -65,14 +68,18 @@ namespace UnityConsole.Reforged.Deadfire
             UICharacterCreationManager window = UICharacterCreationManager.Instance;
             if (rangerAllocation != null || player == null || player.SessionID == Guid.Empty || window == null ||
                 NativeSave == null || NativeSaveRequest == null || NativeAutosave == null ||
-                !ReferenceEquals(edit.Player, player) || !IsWatcher(edit.Character))
-                return Refuse("The native Ranger checkpoint guard is unavailable in this session.", out error);
+                !ReferenceEquals(edit.Player, player) || (!IsWatcher(edit.Character) && !CanReplaceClass(edit.Character)))
+                return Refuse(PartyText("guard.refused", "Saving could not be guarded. Your class is unchanged."), out error);
             var state = new RangerAllocation
             {
                 Edit = edit,
                 Checkpoint = checkpoint,
                 Window = window,
                 PlayerSession = player.SessionID,
+                PrimaryId = IsWatcher(edit.Character) ? Guid.Empty : ActivePrimary(edit.Character).PartyMemberReferenceGuid,
+                StoryGrants = edit.Character.AbilityList.Abilities.Where(ability => ability != null &&
+                    ability.Source == AbilitySource.Script && ability.GenericAbilityData != null)
+                    .Select(ability => ability.GenericAbilityData.ID).ToArray(),
                 Level = edit.Character.GetMaxLevelCanLevelUpTo(),
                 Experience = edit.Character.Experience,
                 SaveGuard = new Harmony(RangerSaveGuardId)
@@ -89,7 +96,7 @@ namespace UnityConsole.Reforged.Deadfire
             {
                 StopRangerAllocation();
                 Debug.LogWarning("Reforged could not begin its Ranger checkpoint guard. " + exception.GetType().Name);
-                return Refuse("Saving could not be guarded for Ranger retraining. The class was left at its starting state.", out error);
+                return Refuse(PartyText("guard.refused", "Saving could not be guarded. Your class is unchanged."), out error);
             }
             error = null;
             return true;
@@ -199,6 +206,10 @@ namespace UnityConsole.Reforged.Deadfire
                 return "native experience";
             if (!state.ObservedFinish)
                 return "native completion event";
+            if (state.PrimaryId != Guid.Empty && (!Onyx.DataObject.IsNullOrEmpty(actor.ProgressionTable) ||
+                !state.StoryGrants.All(id => actor.AbilityList.Abilities.Any(ability =>
+                    ability != null && ability.Source == AbilitySource.Script && ability.GenericAbilityData?.ID == id))))
+                return "authored progression or story grant";
             Dictionary<Guid, Guid> classes = ActiveClassIds(actor);
             if (classes.Count != state.Classes.Count || !state.Classes.All(pair =>
                 classes.TryGetValue(pair.Key, out Guid subclass) && subclass == pair.Value))
@@ -240,7 +251,7 @@ namespace UnityConsole.Reforged.Deadfire
             {
                 if (windowClosedDeadline.HasValue && Time.realtimeSinceStartup >= windowClosedDeadline.Value)
                 {
-                    completed(checkpoint, "Deadfire could not close the Ranger draft. The pre-edit checkpoint remains available.");
+                    completed(checkpoint, PartyText("guard.failed", "Restore the checkpoint before resuming play."));
                     yield break;
                 }
                 if (state.AnimalName != null && state.Window.ActiveCharacter != null)
@@ -256,19 +267,19 @@ namespace UnityConsole.Reforged.Deadfire
             if (!state.MatchesActor)
             {
                 StopRangerAllocation();
-                completed(checkpoint, "The original Ranger session left its map. The pre-edit checkpoint remains available.");
+                completed(checkpoint, PartyText("guard.failed", "Restore the checkpoint before resuming play."));
                 yield break;
             }
             if (!RangerFadeSettled())
             {
-                completed(checkpoint, "Deadfire did not settle the Ranger window. Restore the pre-edit checkpoint to resume saving.");
+                completed(checkpoint, PartyText("guard.failed", "Restore the checkpoint before resuming play."));
                 yield break;
             }
             string completionProblem = RangerCompletionProblem(state);
             if (completionProblem == null)
             {
                 StopRangerAllocation();
-                completed(checkpoint, "Completed Ranger retraining. The pre-edit checkpoint remains available.");
+                completed(checkpoint, PartyText("guard.complete", "Retraining complete. The checkpoint remains available."));
                 yield break;
             }
 
@@ -280,10 +291,10 @@ namespace UnityConsole.Reforged.Deadfire
             if (failure == null)
             {
                 StopRangerAllocation();
-                completed(null, "Restored the character and companion from before Ranger retraining.");
+                completed(null, PartyText("guard.back", "Restored the party from before retraining."));
             }
             else
-                completed(checkpoint, "Ranger recovery needs the pre-edit checkpoint. " + failure);
+                completed(checkpoint, PartyText("guard.failed", "Restore the checkpoint before resuming play.") + " " + failure);
         }
 
         private static bool RangerFadeSettled()

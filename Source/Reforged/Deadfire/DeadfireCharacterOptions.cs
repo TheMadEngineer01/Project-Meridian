@@ -54,24 +54,25 @@ namespace UnityConsole.Reforged.Deadfire
                     CanOpenWindow(UICharacterCustomizeManager.Instance)));
             fields.Add(new Field("Learn ability", "Add a native progression ability whose requirements the character meets.",
                 character => AbilitySummary(character), LearnChoices, admit: HasAbilities));
-            fields.Add(new Field("Remove learned ability", "Remove an ability learned as a scripted grant. Class, racial, equipment and native abilities stay intact.",
+            fields.Add(new Field("Remove learned ability", "Remove a grant added here this session. Dependent upgrades, story rewards and native grants stay intact.",
                 character => AbilitySummary(character), RemoveAbilityChoices, admit: HasAbilities));
             fields.Add(new Field("Remove effect", "Remove an active, standalone ailment. Equipment, class and linked effects stay intact.",
                 character => EffectSummary(character.StatusEffectManager), RemoveEffectChoices));
             fields.Add(new Field("Retrain current class", "Reallocate progression in Deadfire once the character has earned level 2. Restore the checkpoint to recover the previous build.",
                 character => character.CharacterClassTitle, RetrainChoices, admit: CanRetrain));
-            fields.Add(new Field("Change subclass", "Choose a compatible Watcher subclass after earning level 2. The checkpoint restores the previous build.",
+            fields.Add(new Field("Change subclass", "Choose a compatible subclass at level 2 or later. Rebuilding a companion switches that character to manual advancement. Restore the checkpoint to recover the original path.",
                 character => character.CharacterClassTitle, SubclassChoices,
                 admit: CanChangeBuild));
-            fields.Add(new Field("Change class", "Replace one Watcher class after earning level 2. Preview the other class and any animal companion. Deadfire opens the native progression draft after Reforged saves a checkpoint.",
+            fields.Add(new Field("Change class", "Replace one class from level 2. Companions and hires advance manually afterward. A named companion keeps their Ranger class and animal.",
                 character => character.CharacterClassTitle, ClassChoices,
-                admit: character => CanRetrain(character) && IsWatcher(character) && character.GetClasses().Count <= 2));
+                admit: CanReplaceClass));
             fields.Add(new Field("Manage party roster", "Open Deadfire's party management after making a checkpoint. Use the native controls to choose a roster.",
                 character => PartyManager.Instance.GetNumActivePrimaryPartyMembers() + " active party members", PartyRosterChoices,
                 admit: character => IsConscious(character) && IsWatcher(character) && UIPartyManager.Instance != null &&
                     !UIPartyManager.Instance.IsVisible));
             AddAnimalFields(fields);
             AddRecoveryFields(fields, autoHeal);
+            AddPartyRuleFields(fields);
         }
 
         private static bool IsConscious(CharacterStatsMutable character) =>
@@ -90,7 +91,7 @@ namespace UnityConsole.Reforged.Deadfire
                 .Where(group => group.Count() > 1).Select(group => group.Key), StringComparer.CurrentCultureIgnoreCase);
             return named.Select(choice => duplicateNames.Contains(choice.Name)
                     ? new Choice(choice.Name + " [" + choice.Identity.Substring(0, System.Math.Min(8, choice.Identity.Length)) + "]",
-                        choice.Identity, choice.Apply, choice.Undo, choice.RequiresRangerCheckpoint) : choice)
+                        choice.Identity, choice.Apply, choice.Undo, choice.RequiresRangerCheckpoint, choice.Detail) : choice)
                 .OrderBy(choice => choice.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
         }
 
@@ -397,6 +398,7 @@ namespace UnityConsole.Reforged.Deadfire
                 foreach (UnlockableAbility entry in table.GetAbilities())
                 {
                     if (entry == null || !(entry.AddAbility is GenericAbilityGameData ability) || ability == null ||
+                        ability.GrantedViaScript || entry.Prerequisites?.IsMutuallyExclusiveUpgrade == true ||
                         entry.HideFromUI() || !entry.RequirementsMet(stats) || ability.IsModal || ability.AbilityClass != playerClass ||
                         (entry.ActivationObject == ProgressionActivationObject.AnimalCompanion) != animal)
                         continue;
@@ -411,13 +413,16 @@ namespace UnityConsole.Reforged.Deadfire
                 .Select(ability => DataChoice(ability, ability.GetDisplayName(character.Gender), target =>
                 {
                     GenericAbility added = target.AbilityList.AddAbility(ability, AbilitySource.Script);
-                    return added != null && added.Source == AbilitySource.Script && target.AbilityList.GetAbilityInstanceCount(ability) == 1;
+                    if (added == null || added.Source != AbilitySource.Script || target.AbilityList.GetAbilityInstanceCount(ability) != 1)
+                        return false;
+                    TrackLearnedAbility(target, added);
+                    return true;
                 })));
 
         private static IReadOnlyList<Choice> RemoveAbilityChoices(CharacterStatsMutable character) =>
             Ordered(character.AbilityList.Abilities.Where(ability => ability != null && ability.Source == AbilitySource.Script &&
                 ability.GenericAbilityData != null && (!ability.IsActive || ability.GenericAbilityData.IsPassive) &&
-                character.AbilityList.GetAbilityInstanceCount(ability.GenericAbilityData) == 1)
+                character.AbilityList.GetAbilityInstanceCount(ability.GenericAbilityData) == 1 && SafeToUnlearn(character, ability))
                 .Select(ability => ability.GenericAbilityData)
                 .Select(data => DataChoice(data, data.GetDisplayName(character.Gender), target =>
                     target.AbilityList.RemoveAbility(data, AbilitySource.Script) && !target.AbilityList.HasAbility(data))));
@@ -431,7 +436,9 @@ namespace UnityConsole.Reforged.Deadfire
             CanOpenWindow(UICharacterCreationManager.Instance);
 
         private static bool CanChangeBuild(CharacterStatsMutable character) =>
-            CanRetrain(character) && IsWatcher(character) && GameUtilities.FindAnimalCompanion(character.gameObject) == null;
+            CanReplaceClass(character) && (character.GetClasses().Any(IsRanger)
+                ? DeadfireRangerCompanionLifecycle.CanChange(character, true, true)
+                : GameUtilities.FindAnimalCompanion(character.gameObject) == null);
 
         private static IReadOnlyList<Choice> RetrainChoices(CharacterStatsMutable character) =>
             new[] { new Choice("Retrain " + character.CharacterClassTitle, "retrain/" + ClassIdentity(character),
@@ -453,25 +460,28 @@ namespace UnityConsole.Reforged.Deadfire
             foreach (var pair in levels.Where(level => level.Value.HasClass()))
             {
                 CharacterClassGameData selectedClass = pair.Key;
+                if (IsRanger(selectedClass) && !EditableRangerSlot(character))
+                    continue;
                 CharacterSubClassGameData other = levels.Where(level => level.Key != selectedClass && level.Value.HasClass())
                     .Select(level => level.Value.CharacterSubClass).FirstOrDefault() ?? none;
-                bool keepsGhostHeart = HasOtherGhostHeart(levels, selectedClass);
-                if (keepsGhostHeart && !DeadfireRangerCompanionLifecycle.CanChange(character, true, true))
+                bool retainsBond = levels.Any(level => level.Value.HasClass() && IsRanger(level.Key));
+                if (retainsBond && !DeadfireRangerCompanionLifecycle.CanChange(character, true, true))
                     continue;
                 string context = ClassIdentity(character);
                 string companionLabel = string.Empty;
-                if (keepsGhostHeart)
+                if (retainsBond)
                 {
                     context += "/" + RangerCompanionIdentity(character, null);
                     companionLabel = " · " + RangerCompanionChangeLabel(character, true, true, null);
                 }
-                if (!selectedClass.RequireSubclass && !DataObject.IsNullOrEmpty(pair.Value.CharacterSubClass) &&
+                if (!selectedClass.RequireSubclass && CharacterSubClassGameData.SubclassesAreCompatible(other, none) &&
+                    !DataObject.IsNullOrEmpty(pair.Value.CharacterSubClass) &&
                     pair.Value.CharacterSubClass != none &&
                     KeepsRangerCompanionStyle(selectedClass, pair.Value.CharacterSubClass, none))
                 {
-                    choices.Add(new Choice(selectedClass.GetDisplayName() + " / Base class" + companionLabel,
+                    choices.Add(new Choice(selectedClass.GetDisplayName() + " / " + PartyText("reject.base", "Base class") + companionLabel,
                         "base/" + selectedClass.ID + "/" + context, target => OpenRetraining(target, selectedClass, none),
-                        requiresRangerCheckpoint: keepsGhostHeart));
+                        requiresRangerCheckpoint: retainsBond || !IsWatcher(character)));
                 }
                 foreach (CharacterSubClassGameData candidate in subclasses)
                 {
@@ -482,7 +492,7 @@ namespace UnityConsole.Reforged.Deadfire
                     string identity = candidate.ID.ToString("N") + "/" + context;
                     choices.Add(new Choice(selectedClass.GetDisplayName() + " / " + candidate.GetDisplayName() + companionLabel,
                         identity, target => OpenRetraining(target, selectedClass, candidate),
-                        requiresRangerCheckpoint: keepsGhostHeart));
+                        requiresRangerCheckpoint: retainsBond || !IsWatcher(character)));
                 }
             }
             return Ordered(choices);
@@ -491,6 +501,8 @@ namespace UnityConsole.Reforged.Deadfire
         private static bool OpenRetraining(CharacterStatsMutable character, CharacterClassGameData selectedClass,
             CharacterSubClassGameData subclass, CharacterClassGameData replace = null, GenericAbilityGameData companion = null)
         {
+            if (selectedClass != null && !ValidClassDraft(character, selectedClass, subclass, replace))
+                return false;
             if (replace == null && IsRanger(selectedClass) &&
                 (!character.GetAllClassLevelData().TryGetValue(selectedClass, out CharacterClassLevelData rangerClass) ||
                     !KeepsRangerCompanionStyle(selectedClass, rangerClass.CharacterSubClass, subclass)))
@@ -500,11 +512,16 @@ namespace UnityConsole.Reforged.Deadfire
                 character.GetAllClassLevelData().Where(pair => pair.Key != replace && pair.Value.HasClass())
                     .Select(pair => new KeyValuePair<CharacterClassGameData, CharacterSubClassGameData>(pair.Key, pair.Value.CharacterSubClass))
                     .ToArray();
-            bool keepsGhostHeart = replace == null && HasOtherGhostHeart(character.GetAllClassLevelData(), selectedClass);
-            bool wasRanger = keepsGhostHeart || (replace != null && (IsRanger(replace) || retained.Any(pair => IsRanger(pair.Key))));
-            bool isRanger = keepsGhostHeart || (replace != null && (IsRanger(selectedClass) || retained.Any(pair => IsRanger(pair.Key))));
+            bool retainsBond = replace == null && selectedClass != null && character.GetClasses().Any(IsRanger);
+            bool wasRanger = retainsBond || (replace != null && (IsRanger(replace) || retained.Any(pair => IsRanger(pair.Key))));
+            bool isRanger = retainsBond || (replace != null && (IsRanger(selectedClass) || retained.Any(pair => IsRanger(pair.Key))));
             void ResetProgression()
             {
+                // A nonempty authored progression table forces the original class
+                // and subclasses back into place even on the next inn retrain.
+                // Use Deadfire's persistent manual path for a custom class only.
+                if (selectedClass != null && !IsWatcher(character))
+                    character.SetProgressionTable(null);
                 if (replace != null)
                 {
                     character.ClearAllProgressionAbilitiesAndTalents(false);
@@ -562,7 +579,8 @@ namespace UnityConsole.Reforged.Deadfire
                 if (name != null)
                     manager.ActiveCharacter.AnimalName = name;
             }
-            return !(wasRanger || isRanger) || RecordRangerDraft(character, isRanger, name);
+            return !(wasRanger || isRanger || (selectedClass != null && !IsWatcher(character))) ||
+                RecordRangerDraft(character, isRanger, name);
         }
 
         private static IReadOnlyList<Choice> ClassChoices(CharacterStatsMutable character)
@@ -578,6 +596,7 @@ namespace UnityConsole.Reforged.Deadfire
                 return choices;
             foreach (CharacterClassGameData current in currentClasses)
             {
+                if (IsRanger(current) && !EditableRangerSlot(character)) continue;
                 if (character.AbilityList.Abilities.Any(ability => ability != null && ability.AbilityClass == current &&
                     ability.IsActive && ability.GenericAbilityData?.IsPassive != true &&
                     (!IsRanger(current) || !IsRangerAnimalSummon(ability))))
@@ -588,7 +607,7 @@ namespace UnityConsole.Reforged.Deadfire
                 foreach (ClassProgressionTable table in tables)
                 {
                     CharacterClassGameData nextClass = table?.CharacterClass;
-                    if (DataObject.IsNullOrEmpty(nextClass) || currentClasses.Contains(nextClass) ||
+                    if (DataObject.IsNullOrEmpty(nextClass) || (IsRanger(nextClass) && !EditableRangerSlot(character)) || currentClasses.Contains(nextClass) ||
                         string.IsNullOrWhiteSpace(nextClass.GetDisplayName()) || character.GetClassLevel(nextClass) != 0)
                         continue;
                     bool keepsRanger = IsRanger(otherClass);
@@ -598,7 +617,7 @@ namespace UnityConsole.Reforged.Deadfire
                         ? !DeadfireRangerCompanionLifecycle.CanChange(character, wasRanger, isRanger)
                         : GameUtilities.FindAnimalCompanion(character.gameObject) != null)
                         continue;
-                    if (!nextClass.RequireSubclass)
+                    if (!nextClass.RequireSubclass && CharacterSubClassGameData.SubclassesAreCompatible(other, none))
                         AddClassChoices(choices, character, current, nextClass, none, currentClasses.Length > 1, wasRanger, isRanger);
                     foreach (CharacterSubClassGameData subclass in subclasses)
                         if (subclass != null && !subclass.HideInCharacterCreation && subclass.ForClass == nextClass &&
@@ -642,7 +661,7 @@ namespace UnityConsole.Reforged.Deadfire
                 identity += "/" + RangerCompanionIdentity(character, species);
             }
             return new Choice(name, identity, target => OpenRetraining(target, nextClass, subclass, current, species),
-                requiresRangerCheckpoint: rangerTransition);
+                requiresRangerCheckpoint: rangerTransition || !IsWatcher(character));
         }
 
         private static IReadOnlyList<Choice> PartyRosterChoices(CharacterStatsMutable character) =>

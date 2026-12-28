@@ -1,49 +1,45 @@
-# Unity Console: Reforged
+# Unity Console: Reforged — The Captain’s Toolkit
 
-**Pillars of Eternity II: Deadfire** · Windows x64 · [Version 2.0.0](https://github.com/TheMadEngineer01/Project-Meridian/releases/tag/v2.0.0) · Maintained by **The Mad Engineer**
+**Pillars of Eternity II: Deadfire** · Windows x64 · **5.1.0** · Maintained by **The Mad Engineer**
 
-Edit a party member, find a particular weapon, tend to your crew or choose a dungeon entrance by name. Reforged puts those tools inside Deadfire. Hover over a control or focus it to read the help, then review the proposed change before applying it.
+Find a shield by name, move supplies to your ship, change a companion’s build or choose a specific entrance to a dungeon. Open the Toolkit inside Deadfire with **Ctrl+F8** or press both controller sticks together. Use **Window settings** to change the binding.
 
-## Choose one download
+## Choose one package
 
-Install your loader separately. Use the same Reforged download for **GOG 5.1.0.266636** and **Steam 5.1.0.266523** on Windows x64 Mono.
-
-| Your setup | Download | Setup guide |
+| Your installation | Download | Installation |
 | --- | --- | --- |
-| BepInEx 5.4.23.6 only | [BepInEx ZIP](https://github.com/TheMadEngineer01/Project-Meridian/releases/download/v2.0.0/Unity-Console-Reforged-2.0.0-BepInEx.zip) | [Install the plugin](Installation.md#bepinex-alone) |
-| Unity Mod Manager 0.33.4 only | [UMM ZIP](https://github.com/TheMadEngineer01/Project-Meridian/releases/download/v2.0.0/Unity-Console-Reforged-2.0.0-UMM.zip) | [Install with DoorstopProxy](Installation.md#umm-alone) |
-| Both loaders | [Coexistence ZIP](https://github.com/TheMadEngineer01/Project-Meridian/releases/download/v2.0.0/Unity-Console-Reforged-2.0.0-Coexistence.zip) | [Configure a single host](Coexistence.md) |
+| BepInEx 5.4.23.6, Windows x64 Mono | `Unity-Console-Reforged-5.1.0-BepInEx.zip` | [BepInEx](Installation.md) |
+| Unity Mod Manager 0.33.4, DoorstopProxy | `Unity-Console-Reforged-5.1.0-UMM.zip` | [UMM](Installation.md) |
+| Both loaders | `Unity-Console-Reforged-5.1.0-Coexistence.zip` | [Shared installation](Coexistence.md) |
 
-**Using both loaders?** The combined download includes a different UMM entry. Stacking the two standalone downloads can load conflicting components.
+[Releases and downloads](https://github.com/TheMadEngineer01/Project-Meridian/releases) · [Installation and removal](Installation.md) · [System requirements](Compatibility.md)
 
-[Player guide](User-Guide.md) · [Check your download](Release-Version.md) · [Release notes](CHANGELOG.md) · [Compatibility and known limits](Compatibility.md) · [Troubleshooting](Troubleshooting.md)
+Use one package for either Steam 5.1.0.266523 or GOG 5.1.0.266636. Install your loaders separately. In coexistence, BepInEx hosts the overlay and UMM delegates to it. Do not combine the two standalone packages.
 
-## First session
+## Start here
 
-1. Back up your saves. Open Reforged with **Ctrl+F8** or press **both controller stick buttons together**. At the main menu, use **Toolkit → Appearance & language** to adjust the window or choose a language.
-2. Load a copy of a save. Open **Inventory**, search for an item and preview a quantity change. Check the target and quantity, then choose **Cancel** to leave the inventory untouched.
-3. Before applying any edit, check what recovery is available. **Undo** depends on the action and current state. Loading a checkpoint discards progress made since that save. [Read the save and recovery guide](Save-Recovery.md).
+1. Make a separate manual save. Keep that save while checking changes.
+2. Open Reforged. Move the window by its title bar and adjust the interface and text separately. Hover over a control or focus it to see what it does.
+3. Select **Inventory → Clear**, enter **Wintertide** and choose **Shields**. Review the item, quantity and destination. **Cancel** dismisses the preview. A confirmed change can become part of your save.
+4. Use **Captain’s tools** for search, equipment sets, session rules, movement, merchant settings and provisions. Check the scope of each setting before you enable it.
 
-![The Reforged Toolkit during play, with appearance, catalogue, party, dialogue, exploration, combat, profile and shortcut controls](docs/images/01-Reforged-Toolkit.png)
+To keep each party member’s choice of walking or running between loads, see [Remember Walk Toggle](Window-and-Keys.md#exploration-and-camera). This option starts off.
 
-## Find a tool
+## Guides
 
-| I want to… | Start here |
+| Topic | Guide |
 | --- | --- |
-| Edit an attribute, compare current and maximum HP or stop automatic healing | [Character and equipment](User-Guide.md#character-and-equipment) |
-| Take a larger party into the field | [Experimental party size](User-Guide.md#party-size) |
-| Find an item, change an enchantment or restore resources | [Inventory](User-Guide.md#inventory-and-reputation) · [Enchantments](User-Guide.md#enchantments) · [Resources](User-Guide.md#reading-health-and-restoring-resources) |
-| Manage the crew or choose between two entrances to the same area | [Ships and travel](User-Guide.md#ships-and-travel) |
-| Preview changes to quests, dialogue, global values or local achievement reporting | [Story and rules](User-Guide.md#story-and-rules) |
-| Use a preset or set up shortcut keys | [Profiles and shortcuts](User-Guide.md#profiles-shortcuts-and-rules) |
-| Hear more from companions without skipping story conditions | [Banter and companion comments](Compatibility.md#companion-dialogue) |
-| Adjust the interface or check an XML translation | [Languages and translation](Localization.md) |
-| Switch loaders or safely remove Reforged | [Installation and removal](Installation.md#bepinex-alone) |
-
-**Before expanding a party**, keep a separate save with five or fewer primary characters. The experimental cap is 14 primaries. Ranger animals use separate slots. For 14 actors including Ishiza, choose 13 primaries including Maia. Bench extra characters and verify a new save before removing Reforged.
+| Character edits, ships, travel, story and commands | [User guide](User-Guide.md) |
+| Window, keys, favorites and movement | [Window and keys](Window-and-Keys.md) |
+| Item search, destinations, loot, equipment and soulbinding | [Inventory](Inventory.md) |
+| Companions, party size, retraining and dialogue | [Party](Party.md) |
+| Search, loadouts, trade, fleet and achievement requests | [Captain’s tools](Captain.md) |
+| Checkpoints and getting back to an earlier state | [Save recovery](Save-Recovery.md) |
+| Language packs | [Localization](Localization.md) |
+| A control or loader does not work | [Troubleshooting](Troubleshooting.md) |
 
 ## Source and credits
 
-[Download the release source](https://github.com/TheMadEngineer01/Project-Meridian/releases/download/v2.0.0/Unity-Console-Reforged-2.0.0-Source.zip) · [Build instructions](Building.md) · [License](LICENSE) · [Credits and notices](NOTICE.md)
+The [source package](Building.md) is for developers. It contains no game assemblies or loader binaries. See [release notes](CHANGELOG.md), [verification scope](Verification.md), [file identification](Release-Version.md) and [credits and licenses](NOTICE.md).
 
-TheHologram created Unity Console and its Deadfire edition. shadowglaze uploaded the original Deadfire release. Reforged is an independent modernization by The Mad Engineer. Reforged contributions use the BSD 3-Clause license. Historical material retains its original terms. OpenAI Codex assisted with development, verification, localization and documentation.
+Reforged builds on TheHologram’s original Unity Console and the Deadfire release uploaded by shadowglaze. The Mad Engineer maintains this project independently.

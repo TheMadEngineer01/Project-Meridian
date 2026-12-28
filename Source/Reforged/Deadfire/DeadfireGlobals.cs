@@ -46,6 +46,24 @@ namespace UnityConsole.Reforged.Deadfire
 
         internal static bool IsBusy { get; private set; }
 
+        // Unified search advances one candidate per step, including misses.
+        internal static IEnumerable<DeadfireGlobalEntry> Lookup(string query)
+        {
+            if(!TryGetStore(out GlobalVariables store))yield break;
+            string filter=(query??"").Trim();
+            foreach(string name in GlobalVariables.GetAllVariableNames().ToArray())
+            {
+                DeadfireGlobalEntry entry=null;
+                if(!string.IsNullOrWhiteSpace(name))
+                {
+                    string comment=GlobalVariables.GetComments(name)??"";
+                    if(name.IndexOf(filter,StringComparison.OrdinalIgnoreCase)>=0 || comment.IndexOf(filter,StringComparison.OrdinalIgnoreCase)>=0)
+                        TryReadEntry(store,name,comment,out entry);
+                }
+                yield return entry;
+            }
+        }
+
         internal static IReadOnlyList<DeadfireGlobalEntry> Search(string query, int limit = 100, bool? changed = null)
         {
             if (limit <= 0 || !TryGetStore(out GlobalVariables store))

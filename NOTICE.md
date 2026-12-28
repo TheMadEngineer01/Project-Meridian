@@ -13,3 +13,5 @@ Install Deadfire and the loader or loaders required by your [chosen package](Ins
 OpenAI Codex assisted The Mad Engineer with development, verification, localization and documentation.
 
 [Project overview](README.md)
+
+The Captain’s Toolkit interface uses the ship and compass illustration supplied for this project. This release does not include the Deadfire game, its assemblies, the loaders or any third-party store client. The historical authors have no responsibility for the maintained release.

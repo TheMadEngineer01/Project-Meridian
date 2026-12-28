@@ -9,7 +9,7 @@ using BepInEx;
 
 namespace UnityConsole.Reforged.Host
 {
-    [BepInPlugin("unityconsole.reforged.ummbridge", "Unity Console: Reforged UMM Bridge", "2.0.0")]
+    [BepInPlugin("unityconsole.reforged.ummbridge", "Unity Console: Reforged UMM Bridge", "5.1.0")]
     [BepInDependency("unityconsole.reforged")]
     public sealed class ReforgedUmmBridge : BaseUnityPlugin
     {

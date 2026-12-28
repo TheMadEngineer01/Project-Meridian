@@ -57,3 +57,9 @@ Keep Reforged installed for these steps. Ranger animals use separate slots.
 - **Exported items** — An unchanged template can be removed with the available inventory **Undo**. Otherwise exit Deadfire, back up and move only the matching `Item-<ID>.gamedatabundle` out of `PillarsOfEternityII_Data/override/UnityConsoleReforged/`, then relaunch. Keep other overrides in place.
 
 [Controls and examples](User-Guide.md) · [Known limits](Compatibility.md) · [Using both loaders](Coexistence.md)
+
+## Session changes and irreversible actions
+
+Check the text on each confirmation. A native save can protect an inventory or loadout change. An action in active combat cannot create that save. Return to a pre-combat save if you need to undo enemy deaths. Clearing eligible merchandise can permanently remove the option to buy it back. Turning cleanup off only affects future sales. A local save cannot undo a storefront award.
+
+Keep the .loadout files and character drafts you export with the correct playthrough. An outfit refers to the exact owned items in that save. Back up ReforgedProfiles before changing loader arrangements.

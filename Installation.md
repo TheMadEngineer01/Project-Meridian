@@ -1,12 +1,12 @@
-# Installing Unity Console: Reforged 2.0.0
+# Installing Unity Console: Reforged 5.1.0
 
 Choose **one** Reforged archive for your loader setup. The game and loaders are separate downloads. Both storefronts use the same archives. [Download links and checksums](Release-Version.md)
 
 | Your loader setup | Download | Instructions |
 | --- | --- | --- |
-| BepInEx 5.4.23.6 for Windows x64 Mono | `Unity-Console-Reforged-2.0.0-BepInEx.zip` | [BepInEx alone](#bepinex-alone) |
-| Unity Mod Manager (UMM) 0.33.4 with DoorstopProxy | `Unity-Console-Reforged-2.0.0-UMM.zip` | [UMM alone](#umm-alone) |
-| Both loaders | `Unity-Console-Reforged-2.0.0-Coexistence.zip` | [Both installation orders](Coexistence.md) |
+| BepInEx 5.4.23.6 for Windows x64 Mono | `Unity-Console-Reforged-5.1.0-BepInEx.zip` | [BepInEx alone](#bepinex-alone) |
+| Unity Mod Manager (UMM) 0.33.4 with DoorstopProxy | `Unity-Console-Reforged-5.1.0-UMM.zip` | [UMM alone](#umm-alone) |
+| Both loaders | `Unity-Console-Reforged-5.1.0-Coexistence.zip` | [Both installation orders](Coexistence.md) |
 
 The [source archive and build instructions](Building.md) are for developers. Combining the single-loader archives can cause a startup conflict.
 
@@ -27,13 +27,19 @@ The [source archive and build instructions](Building.md) are for developers. Com
 
 1. In UMM 0.33.4 select your existing Pillars of Eternity II: Deadfire folder. Choose **DoorstopProxy** as the installation method. Install the manager and close the installer. The Assembly method falls outside this setup.
 2. Copy the archive’s `Mods/UnityConsoleReforged/` folder into the game’s `Mods/` folder. Open `Mods/UnityConsoleReforged/`. You should see `Info.json`, `UnityConsole.Reforged.UMM.dll` and a `Languages/` folder with nine XML files.
-3. Launch Deadfire and check that **Unity Console: Reforged 2.0.0** is active in UMM. Close the manager window and continue with [First launch](#first-launch).
+3. Launch Deadfire and check that **Unity Console: Reforged 5.1.0** is active in UMM. Close the manager window and continue with [First launch](#first-launch).
 
 ## First launch
 
-At the main menu, press **Ctrl+F8**. One Reforged window should open and show **2.0.0**. Open **Toolkit**, check the language and close Reforged with **Ctrl+F8**. Release the keys and confirm that Deadfire responds again. The controller shortcut is a simultaneous press of both stick buttons. See [input coverage](Compatibility.md) for the limits of controller testing.
+At the main menu, press **Ctrl+F8**. One Reforged window should open and show **5.1.0**. Open **Toolkit**, check the language and close Reforged with **Ctrl+F8**. Release the keys and confirm that Deadfire responds again. The controller shortcut is a simultaneous press of both stick buttons. See [input coverage](Compatibility.md) for the limits of controller testing.
 
 Exit and relaunch once. If the window is missing, appears twice or shows an error, [check the loader logs](Troubleshooting.md) before loading a save. Start with a copy of your save and try **Preview** followed by **Cancel**. The [user guide](User-Guide.md) explains the controls.
+
+## Update an existing installation
+
+Back up the loader configuration, exported profiles, edited language files and your saves. Close Deadfire. Use the archive for the current loader arrangement. Move the installed Reforged files aside using the removal table below, then copy the complete replacement set. Keep the same mod ID. Replace all nine language packs together. Do not mix loader variants. Check **Window settings**, **Toolkit** and **Captain’s tools** at the title screen before loading a save. Restore custom settings individually. If you switch loaders, read [the coexistence instructions](Coexistence.md) first.
+
+To roll back, close the game and restore the backed-up files as a set. Use a save made before any changes you no longer want. Removing a DLL does not reverse a change already saved by Deadfire.
 
 ## Migrating from the original Unity Console
 
@@ -52,6 +58,8 @@ Close the game. Back up any exported profiles from `BepInEx/config/ReforgedProfi
 | BepInEx alone | `BepInEx/plugins/UnityConsole.Reforged.dll` and only the XML files you copied from the archive. Restore any files you replaced. |
 | UMM alone | Move `Mods/UnityConsoleReforged/` out of the game. Keep its settings and profiles in your backup. |
 | Both loaders | Follow [Return to a single loader](Coexistence.md#return-to-a-single-loader) to undo the bridge and restore the appropriate startup files. |
+
+Keep the full profile directory, especially ItemCopies and BookSlots. Both contain local records for individual items. Before uninstalling or moving to a setup without those records, trim the extra spells at each extended grimoire level, return to the ordinary party size and save to a separate slot. Check the [equipment instructions](Inventory.md) first.
 
 When changing loaders, install the new archive as a complete set and repeat the first-launch checks. Keep your backups until the game and your standard party load correctly.
 

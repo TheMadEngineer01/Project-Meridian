@@ -2,9 +2,8 @@
 
 Choose **Toolkit → Appearance & language → Language** at the main menu or during play. Cycle through the choices to see the overlay change. Reforged remembers the selection. Choose **Follow game language** to use Deadfire’s current language when a matching pack exists. An unmatched game language falls back to English.
 
-The nine packs translate the Toolkit and selected controls elsewhere in the overlay. Some help, status and error messages remain in English. Names, descriptions, subtitles and spoken lines come from Deadfire. Changing the overlay language leaves those alone.
+The nine packs translate the Toolkit and selected controls elsewhere in the overlay. Some dynamic controls, status messages and errors remain in English. A compact button can use a shorter English label if its translation does not fit. Contextual help follows the selected language where available. Names, descriptions, subtitles and spoken lines come from Deadfire. Changing the overlay language leaves those alone.
 
-![Reforged displaying its Toolkit in Simplified Chinese](docs/images/07-Reforged-Simplified-Chinese.png)
 
 ## Included packs
 
@@ -30,7 +29,7 @@ Close and restart Deadfire after replacing files. Reforged caches language files
 
 ## Reviewing a translation
 
-Each shipped pack contains **329 keys**. To correct a translation, work on a copy of an existing locale file and leave `en.xml` intact. A new filename alone cannot add a language to the selector.
+Each shipped pack contains **1,281 keys**. To correct a translation, work on a copy of an existing locale file and leave `en.xml` intact. A new filename alone cannot add a language to the selector.
 
 1. Save as UTF-8. Keep the original filename, locale, element names and case-sensitive keys. The following abbreviated example shows the structure.
 2. Change only the text within each `text` element. Preserve numbered placeholders, including repeated ones. Translate around them and reorder them where the sentence requires it. Escape XML characters such as `&amp;` and `&lt;`.

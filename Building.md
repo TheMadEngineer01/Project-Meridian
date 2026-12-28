@@ -1,10 +1,10 @@
-# Build Unity Console: Reforged 2.0.0
+# Build Unity Console: Reforged 5.1.0
 
 To play the game, [install one of the three prebuilt packages](Installation.md). The following procedure builds the managed libraries locally on Windows.
 
 ## Gather the inputs
 
-Start from the [2.0.0 source ZIP](https://github.com/TheMadEngineer01/Project-Meridian/releases/download/v2.0.0/Unity-Console-Reforged-2.0.0-Source.zip). Check its [SHA-256](Release-Version.md) and extract the entire folder. It contains the exact release sources, [MSBuild project](Build-Reforged.proj), [UMM manifest](Reforged.UMM.Info.json), language packs and license files. The default branch can receive documentation edits independently of the archived source.
+Use the source archive or the repository root, including the Art, Languages and Source directories. Check its [SHA-256](Release-Version.md) and extract the entire folder. It contains the exact release sources, MSBuild project `Build-Reforged.proj`, UMM manifest `Reforged.UMM.Info.json`, language packs and license files. The default branch can receive documentation edits independently of the archived source.
 
 Use **.NET SDK 11.0.101** to reproduce the release comparison. From the extracted folder, check `dotnet --version`. For all four targets, supply these three local reference directories.
 
@@ -41,6 +41,6 @@ Outputs go under `Build/GOG` or `Build/Steam`. Append `-p:OutputDirectory=...` t
 2. Use the generated `SHA256SUMS.txt` in each target directory to compare the local DLL’s SHA-256 with its counterpart **inside** that ZIP. The two UMM builds share a filename and serve different roles. Compare each against the correct archive.
 3. Check the nine XML files beside the host and the `Info.json` file for the UMM entries. The build produces component folders. Use the release archive as the installation reference, including the `unityconsole.reforged.ummbridge.enabled` opt-in file for coexistence. Keep generated `Compile.rsp` files private because they contain local paths.
 
-All four targets reproduced the corresponding release DLLs with each of the two game reference sets. This comparison checks the compiled files. See [compatibility](Compatibility.md) for the configurations exercised in Deadfire.
+Compare each of the four targets using the same game and loader reference sets. This comparison checks the compiled files. See [compatibility](Compatibility.md) for the configurations exercised in Deadfire.
 
 [Credits and notices](NOTICE.md) · [Release notes](CHANGELOG.md) · [Home](README.md)

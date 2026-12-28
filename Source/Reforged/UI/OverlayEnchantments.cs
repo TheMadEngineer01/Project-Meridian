@@ -345,7 +345,7 @@ namespace UnityConsole.Reforged.UI
             try
             {
                 GUI.enabled = previous && active;
-                clicked = GUI.Button(rect, new GUIContent(LocalAction(label), EnchantmentTopics[(int)control].Description), buttonStyle);
+                clicked = GUI.Button(rect, new GUIContent(LocalAction(label, rect, buttonStyle), EnchantmentTopics[(int)control].Description), buttonStyle);
             }
             finally { GUI.enabled = previous; }
             if (clicked)

@@ -26,7 +26,7 @@ namespace UnityConsole.Reforged.UI
         private static readonly HelpTopic[] TravelTopics =
         {
             new HelpTopic("travel.locations", "Locations", "Browse the installed travel destinations and exact entrances."),
-            new HelpTopic("travel.time", "Time presets", "Change the game's speed through native controls while respecting its existing pause."),
+            new HelpTopic("travel.time", "Time", "Change the game's speed through native controls while respecting its existing pause."),
             new HelpTopic("travel.destination", "Destination", "Choose a map by its developer ID and localized name."),
             new HelpTopic("travel.entrance.previous", "Previous arrival point", "Select the previous verified entrance on this map."),
             new HelpTopic("travel.entrance.next", "Next arrival point", "Select the next verified entrance on this map."),
@@ -568,7 +568,7 @@ namespace UnityConsole.Reforged.UI
 
         private void DrawTimePresets(float x, float y, float width)
         {
-            GUI.Label(new Rect(x, y + 51f, width, 25f), "Time presets", headingStyle);
+            GUI.Label(new Rect(x, y + 51f, width, 25f), L("caption.timePresets", "Time presets"), headingStyle);
             if (TimeController.Instance != null && GameState.Option != null)
             {
                 string speed = TimeController.Instance.IsPaused ? "Paused" : $"{UnityEngine.Time.timeScale:0.##}× effective";
@@ -602,7 +602,7 @@ namespace UnityConsole.Reforged.UI
             try
             {
                 GUI.enabled = previous && active;
-                clicked = GUI.Button(rect, new GUIContent(LocalAction(label), TravelTopics[(int)control].Description), buttonStyle);
+                clicked = GUI.Button(rect, new GUIContent(LocalAction(label, rect, buttonStyle), TravelTopics[(int)control].Description), buttonStyle);
             }
             finally { GUI.enabled = previous; }
             if (clicked)

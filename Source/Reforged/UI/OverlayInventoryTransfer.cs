@@ -295,7 +295,7 @@ namespace UnityConsole.Reforged.UI
             GUI.enabled = previous && enabled;
             try
             {
-                if (GUI.Button(rect, LocalAction(label), buttonStyle))
+                if (GUI.Button(rect, LocalAction(label, rect, buttonStyle), buttonStyle))
                     ActivateInventoryTransfer(control);
             }
             finally { GUI.enabled = previous; }

@@ -106,8 +106,12 @@ namespace UnityConsole.Reforged.Deadfire
 
         internal static IReadOnlyList<DeadfireTravelRoute> ReadRoutes()
         {
+            return RouteSteps().Where(r=>r!=null).ToArray();
+        }
+        internal static IEnumerable<DeadfireTravelRoute> RouteSteps()
+        {
             if (!GameState.IsMainThread || DeadfireParty.ReadState() != DeadfirePartyState.Ready)
-                return Empty;
+                yield break;
 
             MapGameData origin = WorldMap.GetMapData(MapType.AR_0701_Temple_District_Ext);
             var routes = new List<DeadfireTravelRoute>();
@@ -133,17 +137,13 @@ namespace UnityConsole.Reforged.Deadfire
                         StartPoint.PointLocation.Interior02);
                 }
             }
-            AddAuthoredRoutes(routes);
-            return routes.AsReadOnly();
-        }
-
-        private static void AddAuthoredRoutes(List<DeadfireTravelRoute> routes)
-        {
+            foreach(var route in routes)yield return route;
             var loadedMaps = new Dictionary<string, MapGameData>(StringComparer.Ordinal);
             var existingMarkers = new HashSet<string>(routes.Select(route =>
                 EntranceKey(route.DestinationMapId, route.EntryObjectName)), StringComparer.Ordinal);
             foreach (DeadfireAuthoredRoute entry in DeadfireAuthoredRoutes.All)
             {
+                yield return null;
                 // The native transition selects this marker, but the live arrival displaced the player.
                 if (entry.DestinationMapId == VailianDistrictId &&
                     string.Equals(entry.StartPointOverride, "SP_VTC_Upper", StringComparison.Ordinal))
@@ -163,7 +163,10 @@ namespace UnityConsole.Reforged.Deadfire
                 AddRoute(routes, key, source, destination, entrance, entry.Point, entry.ArrivalObjectName,
                     entry.StartPointOverride);
                 if (routes.Count != count)
+                {
                     existingMarkers.Add(key);
+                    yield return routes[count];
+                }
             }
         }
 
@@ -301,7 +304,7 @@ namespace UnityConsole.Reforged.Deadfire
                     while (Time.realtimeSinceStartup < deadline && !Restored(checkpoint))
                         yield return null;
                     if (!Restored(checkpoint))
-                        error = "Deadfire did not confirm the checkpoint reload. The checkpoint remains in the Load Game menu.";
+                        error = UI.OverlayLocalization.Text("recover.menu", "Deadfire did not confirm the checkpoint reload. The checkpoint remains in the Load Game menu.");
                 }
             }
             finally
@@ -321,26 +324,31 @@ namespace UnityConsole.Reforged.Deadfire
             }
 
             float deadline = Time.realtimeSinceStartup + CheckpointTimeout;
-            string digest = TryGetDigest(slot.Path);
-            while (digest == null && Time.realtimeSinceStartup < deadline)
+            string digest = null;
+            while (Time.realtimeSinceStartup < deadline)
             {
-                yield return null;
-                digest = TryGetDigest(slot.Path);
+                // A readable file can precede the native metadata. Wait only for
+                // missing data. A recognized, mismatched slot must fail closed.
+                if (digest == null)
+                    digest = TryGetDigest(slot.Path);
+                if (digest != null)
+                {
+                    var metadata = ReadCheckpointMetadata(slot.FileName);
+                    if (metadata != null)
+                    {
+                        if (!MatchesMetadata(metadata, slot.FileName, label, source) || TryGetDigest(slot.Path) != digest)
+                        {
+                            completed(null, DeadfireCharacter.PartyText("save.mismatch", "Deadfire recognized the checkpoint but its identity, content or game package did not match. Operation canceled."));
+                            yield break;
+                        }
+                        completed(new DeadfireTravelCheckpoint(label, slot.FileName, slot.Path, digest, metadata.SaveGameID, source), null);
+                        yield break;
+                    }
+                }
+                yield return new WaitForSecondsRealtime(0.2f);
             }
-
-            if (digest == null)
-            {
-                completed(null, "Deadfire did not finish the checkpoint save. No travel was started.");
-                yield break;
-            }
-
-            Game.SaveGameMetadata metadata = ReadCheckpointMetadata(slot.FileName);
-            if (!MatchesMetadata(metadata, slot.FileName, label, source) || TryGetDigest(slot.Path) != digest)
-            {
-                completed(null, "Deadfire could not verify the checkpoint. No travel was started.");
-                yield break;
-            }
-            completed(new DeadfireTravelCheckpoint(label, slot.FileName, slot.Path, digest, metadata.SaveGameID, source), null);
+            completed(null, digest != null ? DeadfireCharacter.PartyText("save.metadata", "Checkpoint file created but Deadfire could not recognize it. Operation canceled.") :
+                DeadfireCharacter.PartyText("save.incomplete", "Deadfire did not finish the checkpoint save. Operation canceled."));
         }
 
         private static bool TryBeginCheckpoint(string label, out CheckpointSlot slot, out string error)
@@ -520,18 +528,18 @@ namespace UnityConsole.Reforged.Deadfire
         private static bool TryBeginRestore(DeadfireTravelCheckpoint checkpoint, Location current, out string error)
         {
             if (current.SessionId != checkpoint.Source.SessionId)
-                return Refuse("Open the playthrough this checkpoint belongs to before restoring it.", out error);
+                return Refuse(UI.OverlayLocalization.Text("recover.session", "Open the playthrough this checkpoint belongs to before restoring it."), out error);
 
             try
             {
                 string path = Path.GetFullPath(Path.Combine(SaveLoadUtils.GetSaveGamePath(CheckpointKind), checkpoint.FileName));
                 if (!string.Equals(path, checkpoint.Path, StringComparison.OrdinalIgnoreCase) ||
                     TryGetDigest(path) != checkpoint.Digest)
-                    return Refuse("The checkpoint has moved or changed since it was created.", out error);
+                    return Refuse(UI.OverlayLocalization.Text("recover.moved", "The checkpoint has moved or changed since it was created."), out error);
                 Game.SaveGameMetadata metadata = ReadCheckpointMetadata(checkpoint.FileName);
                 if (!MatchesMetadata(metadata, checkpoint.FileName, checkpoint.Label, checkpoint.Source) ||
                     metadata.SaveGameID != checkpoint.SaveGameId || TryGetDigest(path) != checkpoint.Digest)
-                    return Refuse("Deadfire could not reverify the checkpoint.", out error);
+                    return Refuse(UI.OverlayLocalization.Text("recover.verify", "Deadfire could not reverify the checkpoint."), out error);
                 if (GameResources.LoadGame(checkpoint.FileName) && GameState.LoadedGame && GameState.IsLoading)
                 {
                     error = null;
@@ -540,9 +548,9 @@ namespace UnityConsole.Reforged.Deadfire
             }
             catch (Exception)
             {
-                return Refuse("Deadfire could not load the checkpoint.", out error);
+                return Refuse(UI.OverlayLocalization.Text("recover.load", "Deadfire could not load the checkpoint."), out error);
             }
-            return Refuse("Deadfire did not start loading the checkpoint.", out error);
+            return Refuse(UI.OverlayLocalization.Text("recover.start", "Deadfire did not start loading the checkpoint."), out error);
         }
 
         // Berath can reinitialize the live player SessionID while loading the exact archived playthrough.
@@ -552,7 +560,8 @@ namespace UnityConsole.Reforged.Deadfire
             string.Equals(Path.GetFileName(GameState.LoadedFileName), checkpoint.FileName, StringComparison.OrdinalIgnoreCase);
 
         private static bool MatchesMetadata(Game.SaveGameMetadata metadata, string fileName, string label, Location source) =>
-            metadata != null && metadata.SaveGameID != Guid.Empty && metadata.SessionID == source.SessionId &&
+            metadata != null && metadata.IsSaveValidForCurrentPackage() &&
+            metadata.SaveGameID != Guid.Empty && metadata.SessionID == source.SessionId &&
             string.Equals(metadata.FileName, fileName, StringComparison.OrdinalIgnoreCase) &&
             string.Equals(metadata.UserSaveGameName, label, StringComparison.Ordinal) &&
             string.Equals(metadata.MapName, source.Scene, StringComparison.OrdinalIgnoreCase);

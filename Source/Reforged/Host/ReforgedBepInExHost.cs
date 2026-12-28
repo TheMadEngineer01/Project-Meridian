@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace UnityConsole.Reforged.Host
 {
-    [BepInPlugin(PluginId, "Unity Console: Reforged", "2.0.0")]
+    [BepInPlugin(PluginId, "Unity Console: Reforged — The Captain’s Toolkit", "5.1.0")]
     [DefaultExecutionOrder(-500)]
     public sealed class ReforgedBepInExHost : BaseUnityPlugin
     {

@@ -17,12 +17,17 @@ namespace UnityConsole.Reforged.Deadfire
             internal UICharacterCreationController Controller;
             internal int Stage;
             internal int AttributeIndex = -1;
+            internal SkillGameData Skill;
+            internal int NativeBudget;
             internal UICharacterCreationManager.AbilitySelectionState AbilityPage;
             internal string Name;
-            internal int Current => AttributeIndex >= 0 ? Character.BaseStats[AttributeIndex] : AbilityPage.Points;
+            internal SkillGameData ChosenSkill => Skill.ActiveSkill ? Character.ActiveSkillSelection : Character.PassiveSkillSelection;
+            internal int Current => AttributeIndex >= 0 ? Character.BaseStats[AttributeIndex] :
+                Skill != null ? (ChosenSkill == Skill ? 1 : 0) : AbilityPage.Points;
             internal int Minimum => AttributeIndex >= 0 ? ProgressionTableManagerGameData.Instance.CharacterCreationAttributeMinimum :
-                AbilityPage.SelectedAbilities.Count;
-            internal int Maximum => AttributeIndex >= 0 ? ProgressionTableManagerGameData.Instance.CharacterCreationAttributeMaximum : 100;
+                Skill != null ? 0 : AbilityPage.SelectedAbilities.Count;
+            internal int Maximum => AttributeIndex >= 0 ? ProgressionTableManagerGameData.Instance.CharacterCreationAttributeMaximum :
+                Skill != null ? (ChosenSkill == Skill || Onyx.DataObject.IsNullOrEmpty(ChosenSkill) ? 1 : 0) : NativeBudget;
         }
 
         internal sealed class Draft
@@ -61,6 +66,17 @@ namespace UnityConsole.Reforged.Deadfire
                     fields.Add(new PointField { Manager = manager, Character = character, Controller = controller,
                         Stage = manager.CurrentStage, AttributeIndex = index, Name = ((AttributeType)index).ToString() });
             }
+            else if (controller.Type == UICharacterCreationController.ControllerType.LUp_Skills)
+            {
+                // Mirror the two native selection buckets. Releasing the chosen
+                // skill is required before spending the same point elsewhere.
+                var buttons = manager.GetComponentsInChildren<UICharacterCreationSkillAdjustment>();
+                foreach (var skill in buttons.Where(button => button != null && button.gameObject.activeInHierarchy)
+                    .Select(button => button.Skill).Where(skill => !Onyx.DataObject.IsNullOrEmpty(skill))
+                    .Distinct().OrderBy(skill => skill.GetDisplayName()))
+                    fields.Add(new PointField { Manager = manager, Character = character, Controller = controller,
+                        Stage = manager.CurrentStage, Skill = skill, Name = skill.GetDisplayName() + " (0 / 1)" });
+            }
             else if (character.AbilitySelectionStates != null)
             {
                 foreach (var page in character.AbilitySelectionStates)
@@ -70,7 +86,7 @@ namespace UnityConsole.Reforged.Deadfire
                     string category = string.IsNullOrWhiteSpace(page.CategoryName) ? page.Category.ToString() : page.CategoryName;
                     string className = page.CharacterClass?.GetDisplayName();
                     fields.Add(new PointField { Manager = manager, Character = character, Controller = controller,
-                        Stage = manager.CurrentStage, AbilityPage = page,
+                        Stage = manager.CurrentStage, AbilityPage = page, NativeBudget = page.Points,
                         Name = string.IsNullOrEmpty(className) ? category : className + " / " + category });
                 }
             }
@@ -103,6 +119,10 @@ namespace UnityConsole.Reforged.Deadfire
                 !ReferenceEquals(manager, field.Manager) || !ReferenceEquals(character, field.Character) ||
                 !ReferenceEquals(controller, field.Controller) || manager.CurrentStage != field.Stage)
                 return false;
+            if (field.Skill != null)
+                return controller.Type == UICharacterCreationController.ControllerType.LUp_Skills &&
+                    manager.GetComponentsInChildren<UICharacterCreationSkillAdjustment>().Any(button =>
+                        button != null && button.gameObject.activeInHierarchy && button.Skill == field.Skill);
             return field.AttributeIndex >= 0 ? character.BaseStats?.Length == (int)AttributeType.Count &&
                 ProgressionTableManagerGameData.Instance != null :
                 character.AbilitySelectionStates?.Any(page => ReferenceEquals(page, field.AbilityPage)) == true &&
@@ -113,12 +133,12 @@ namespace UnityConsole.Reforged.Deadfire
         {
             draft = null;
             if (!Current(field))
-                return Refuse("The native creation page changed. Select a current field.", out error);
+                return Refuse(DeadfireCharacter.PartyText("draft.changed", "The native creation page changed. Select a current field."), out error);
             int before = field.Current;
             if (value == before || value < field.Minimum || value > field.Maximum ||
                 (field.AttributeIndex >= 0 && value > before &&
                     field.Manager.GetRemainingAttributePoints(field.Character) < value - before))
-                return Refuse("Choose a different value within the available points.", out error);
+                return Refuse(DeadfireCharacter.PartyText("draft.budget", "Choose a different value within the available points."), out error);
             draft = new Draft { Field = field, Before = before, After = value,
                 Attributes = field.AttributeIndex >= 0 ? (int[])field.Character.BaseStats.Clone() : null,
                 Selected = field.AbilityPage?.SelectedAbilities.ToArray() };
@@ -129,7 +149,7 @@ namespace UnityConsole.Reforged.Deadfire
         internal static bool TryChange(Draft draft, bool undo, out string error)
         {
             if (draft == null || !Current(draft.Field))
-                return Refuse("The original native creation page is unavailable.", out error);
+                return Refuse(DeadfireCharacter.PartyText("draft.gone", "The original native creation page is unavailable."), out error);
             PointField field = draft.Field;
             int previous = undo ? draft.After : draft.Before;
             int desired = undo ? draft.Before : draft.After;
@@ -137,7 +157,7 @@ namespace UnityConsole.Reforged.Deadfire
                 (field.AttributeIndex >= 0 && (!MatchAttributes(draft, previous) || desired > previous &&
                     field.Manager.GetRemainingAttributePoints(field.Character) < desired - previous)) ||
                 (field.AbilityPage != null && !field.AbilityPage.SelectedAbilities.SequenceEqual(draft.Selected)))
-                return Refuse("The native point allocation changed. Review the values again.", out error);
+                return Refuse(DeadfireCharacter.PartyText("draft.review", "The native point allocation changed. Review the values again."), out error);
             try
             {
                 Write(field, desired);
@@ -156,7 +176,7 @@ namespace UnityConsole.Reforged.Deadfire
                 try { Write(field, previous); }
                 catch (Exception exception) { Debug.LogWarning("Reforged could not refresh the restored point value: " + exception.GetType().Name); }
             }
-            return Refuse("Deadfire could not verify the new value.", out error);
+            return Refuse(DeadfireCharacter.PartyText("draft.value", "Deadfire could not verify the new value."), out error);
         }
 
         private static bool MatchAttributes(Draft draft, int expected)
@@ -170,6 +190,16 @@ namespace UnityConsole.Reforged.Deadfire
 
         private static void Write(PointField field, int value)
         {
+            if (field.Skill != null)
+            {
+                if (value == 0 && field.ChosenSkill != field.Skill ||
+                    value == 1 && !Onyx.DataObject.IsNullOrEmpty(field.ChosenSkill)) return;
+                var selection = value == 1 ? field.Skill : SkillGameData.Empty;
+                if (field.Skill.ActiveSkill) field.Character.ActiveSkillSelection = selection;
+                else field.Character.PassiveSkillSelection = selection;
+                field.Manager.SignalValueChanged(CharacterCreationValueType.Skill);
+                return;
+            }
             if (field.AttributeIndex >= 0)
                 field.Character.BaseStats[field.AttributeIndex] = value;
             else

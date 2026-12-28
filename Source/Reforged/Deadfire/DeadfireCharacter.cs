@@ -18,6 +18,8 @@ namespace UnityConsole.Reforged.Deadfire
         {
             internal string Name { get; }
             internal string Help { get; }
+            internal string Label => LocalizedField(Name, Name, ".name");
+            internal string Description => LocalizedField(Name, Help, ".help");
             internal AttributeType? Attribute { get; }
             internal SkillGameData Skill { get; }
             internal bool IsName => !Attribute.HasValue && Skill == null && ReadExtra == null;
@@ -27,6 +29,30 @@ namespace UnityConsole.Reforged.Deadfire
             internal Func<CharacterStatsMutable, string, string> ValidateText { get; }
             internal Func<CharacterStatsMutable, bool> Admit { get; }
             internal bool AllowCombat { get; }
+
+            private static string LocalizedField(string name, string fallback, string suffix)
+            {
+                string key;
+                switch (name)
+                {
+                    case "Change class": key = "class"; break;
+                    case "Change subclass": key = "subclass"; break;
+                    case "Reserve experience": key = "reserve"; break;
+                    case "Godlike headgear": key = "helmet"; break;
+                    case "Portable build": key = "build"; break;
+                    case "Companion recovery": key = "recovery"; break;
+                    case "Inspect effects": key = "effects"; break;
+                    case "Rest and lodging": key = "rest"; break;
+                    case "After combat · injuries": key = "injury"; break;
+                    case "After combat · charges": key = "charges"; break;
+                    case "After combat · spells": key = "spell"; break;
+                    case "After combat · Empower": key = "empower"; break;
+                    case "After combat · class resources": key = "pool"; break;
+                    case "Remove learned ability": key = "remove"; break;
+                    default: return fallback;
+                }
+                return PartyText("field." + key + suffix, fallback);
+            }
 
             internal Field(string name, string help, AttributeType? attribute = null, SkillGameData skill = null)
             {
@@ -58,21 +84,26 @@ namespace UnityConsole.Reforged.Deadfire
             internal Func<CharacterStatsMutable, bool> Apply { get; }
             internal Func<CharacterStatsMutable, bool> Undo { get; }
             internal bool RequiresRangerCheckpoint { get; }
+            internal string Detail { get; }
+            internal string Restriction { get; }
 
             internal Choice(string name, string identity, Func<CharacterStatsMutable, bool> apply,
-                Func<CharacterStatsMutable, bool> undo = null, bool requiresRangerCheckpoint = false)
+                Func<CharacterStatsMutable, bool> undo = null, bool requiresRangerCheckpoint = false, string detail = null, string restriction = null)
             {
                 Name = name;
                 Identity = identity;
                 Apply = apply;
                 Undo = undo;
                 RequiresRangerCheckpoint = requiresRangerCheckpoint;
+                Detail = detail;
+                Restriction = restriction;
             }
         }
 
         internal sealed class Preview
         {
             internal Guid CharacterId;
+            internal Guid Session;
             internal CharacterStatsMutable Character;
             internal Player Player;
             internal int SceneLoads;
@@ -138,6 +169,7 @@ namespace UnityConsole.Reforged.Deadfire
             if (choice == null && string.Equals(before, after, StringComparison.Ordinal))
                 return Refuse("This field already has that value.", out error);
             preview = new Preview { CharacterId = characterId, Character = character, Player = GameState.PlayerCharacter,
+                Session = GameState.PlayerCharacter.SessionID,
                 SceneLoads = GameState.NumSceneLoads, CharacterName = character.GetName(character.Gender), Field = field,
                 Before = before, After = after, Choice = choice };
             return true;
@@ -162,10 +194,26 @@ namespace UnityConsole.Reforged.Deadfire
                     error = failure;
                 });
                 if (saved == null)
-                    error = error ?? "Deadfire could not verify the checkpoint before editing the character.";
+                    error = error ?? PartyText("save.refusal", "Deadfire could not verify the checkpoint before editing the character.");
                 else if (error == null && (preview.Choice?.RequiresRangerCheckpoint != true ||
                     TryBeginRangerAllocation(preview, saved, out error)))
-                    error = WriteVerified(preview);
+                {
+                    writeCheckpoint = saved;
+                    try { error = WriteVerified(preview); }
+                    finally { writeCheckpoint = null; }
+                    if (error != null && lossRollback)
+                    {
+                        lossRollback = false;
+                        string failed = null;
+                        yield return DeadfireTravel.Restore(saved, reason => failed = reason);
+                        if (failed == null)
+                        {
+                            saved = null;
+                            error = PartyText("loss.reverted", "Recovery did not verify. The pre-edit checkpoint was restored.");
+                        }
+                        else error = PartyText("guard.failed", "Restore the checkpoint before resuming play.") + " " + failed;
+                    }
+                }
             }
             finally { IsBusy = false; }
             completed?.Invoke(saved, error);
@@ -226,7 +274,11 @@ namespace UnityConsole.Reforged.Deadfire
             if (character == null)
                 return Refuse("This character has no editable native statistics in the active party.", out error);
             if (field.Admit == null ? !IsConscious(character) : !field.Admit(character))
+            {
+                if (field.Name == "Change class" || field.Name == "Change subclass")
+                    return Refuse(BuildUnavailable, out error);
                 return Refuse("This option is unavailable for the selected character.", out error);
+            }
             error = null;
             return true;
         }
@@ -242,6 +294,15 @@ namespace UnityConsole.Reforged.Deadfire
             return value.ToString(CultureInfo.InvariantCulture);
         }
 
+        internal static string EffectiveValue(Guid id, Field field)
+        {
+            if (field == null || (!field.Attribute.HasValue && field.Skill == null) ||
+                !TryGetCharacter(id, field, out var stats, out _))
+                return null;
+            return Number(field.Attribute.HasValue ? stats.CalculateAttribute(field.Attribute.Value, null) :
+                stats.CalculateSkill(field.Skill, null));
+        }
+
         private static bool Normalize(CharacterStatsMutable character, Field field, string input, out string after,
             out Choice choice, out string error)
         {
@@ -251,7 +312,7 @@ namespace UnityConsole.Reforged.Deadfire
             if (field.Choices != null)
             {
                 if (string.IsNullOrWhiteSpace(input))
-                    return Refuse("Select an available choice.", out error);
+                    return Refuse(ChoiceReason(character.GetUniqueID(), field, input) ?? "Select an available choice.", out error);
                 foreach (Choice available in field.Choices(character))
                 {
                     if (!string.Equals(input, available.Name, StringComparison.CurrentCultureIgnoreCase))
@@ -261,7 +322,8 @@ namespace UnityConsole.Reforged.Deadfire
                     choice = available;
                 }
                 if (choice == null)
-                    return Refuse("Select an available choice using the arrow buttons.", out error);
+                    return Refuse(ChoiceReason(character.GetUniqueID(), field, input) ?? "Select an available choice using the arrow buttons.", out error);
+                if (choice.Restriction != null) return Refuse(choice.Restriction, out error);
                 after = choice.Name;
             }
             else if (field.WriteText != null)
@@ -301,13 +363,14 @@ namespace UnityConsole.Reforged.Deadfire
         {
             character = null;
             return preview.SceneLoads == GameState.NumSceneLoads && ReferenceEquals(preview.Player, GameState.PlayerCharacter) &&
+                preview.Player != null && preview.Session == preview.Player.SessionID &&
                 TryGetCharacter(preview.CharacterId, preview.Field, out character, out _) && ReferenceEquals(character, preview.Character);
         }
 
         private static bool HasChoice(CharacterStatsMutable character, Field field, string identity)
         {
             foreach (Choice choice in field.Choices(character))
-                if (choice.Identity == identity)
+                if (choice.Restriction == null && choice.Identity == identity)
                     return true;
             return false;
         }
@@ -323,7 +386,7 @@ namespace UnityConsole.Reforged.Deadfire
                 if (preview.Choice != null)
                     return preview.Choice.Apply(character) ? null :
                         (preview.CanUndoDirect ? "Deadfire could not confirm the live edit." :
-                            "Deadfire could not confirm the edit. Restore the pre-edit checkpoint to recover.");
+                            PartyText("reject.restore", "The change was not confirmed. Restore the pre-edit checkpoint."));
                 if (field.WriteText != null)
                     return field.WriteText(character, preview.After);
                 if (field.IsName)

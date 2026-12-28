@@ -1,6 +1,6 @@
 # Using BepInEx and Unity Mod Manager together
 
-Use `Unity-Console-Reforged-2.0.0-Coexistence.zip` with BepInEx 5.4.23.6 for Windows x64 Mono and Unity Mod Manager (UMM) 0.33.4. BepInEx handles startup and hosts Reforged. The Reforged bridge starts UMM using BepInEx’s copy of HarmonyX. UMM displays the status of that same Reforged window.
+Use `Unity-Console-Reforged-5.1.0-Coexistence.zip` with BepInEx 5.4.23.6 for Windows x64 Mono and Unity Mod Manager (UMM) 0.33.4. BepInEx handles startup and hosts Reforged. The Reforged bridge starts UMM using BepInEx’s copy of HarmonyX. UMM displays the status of that same Reforged window.
 
 **Use all Reforged files from the coexistence archive.** Both UMM packages contain a file named `UnityConsole.Reforged.UMM.dll`. The standalone file starts its own host. The coexistence file reports the running BepInEx host. Mixing them can cause activation to fail.
 
@@ -40,7 +40,7 @@ Read the [installation precautions](Installation.md#before-copying-files) and [c
 
 ## Verify both loaders
 
-Launch Deadfire and confirm that UMM shows **Unity Console: Reforged 2.0.0** with BepInEx as its host. Close the manager window and press **Ctrl+F8**. One overlay should open. Close it, verify that input returns to Deadfire and relaunch once.
+Launch Deadfire and confirm that UMM shows **Unity Console: Reforged 5.1.0** with BepInEx as its host. Close the manager window and press **Ctrl+F8**. One overlay should open. Close it, verify that input returns to Deadfire and relaunch once.
 
 An open overlay confirms only that the host started. Check the [startup messages](Troubleshooting.md#check-the-latest-launch) for **both** the bridge and the UMM entry. If the manager reports a failed activation, resolve it before loading a save.
 
