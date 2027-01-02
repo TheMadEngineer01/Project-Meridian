@@ -1,0 +1,12 @@
+{
+  "artifacts": {
+    "Infinity-Toolkit-6.0.0-Deadfire-Source.zip": "b31e0efbc0940153172f67e11e4754a4ebc53c1e8dcee25152ff3541d4965fce",
+    "Infinity-Toolkit-6.0.0-Deadfire.zip": "c4c30f5e51e925156f8757e1f4fa9b768f13b8bf8f3f3be9c352db4f93590601",
+    "Stage-Infinity.py": "b2ccb567de36bc60166a016814f208058d589c27f23a440bcd0a4a08ed7485af",
+    "SHA256SUMS.txt": "55514fd2657d6e9c6bb2d29295d4b25a1931b1c8a1f66b2bbf6b8ff0972610e9"
+  },
+  "repository": "TheMadEngineer01/Project-Meridian",
+  "version": "6.0.0",
+  "revision": 1,
+  "tag": "v6.0.0-r1"
+}
