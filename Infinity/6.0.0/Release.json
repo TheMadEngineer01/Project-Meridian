@@ -1,0 +1,21 @@
+{
+  "author": "The Mad Engineer",
+  "distributions": [
+    {
+      "bytes": 9068835,
+      "members": 29,
+      "name": "Infinity-Toolkit-6.0.0-Deadfire.zip",
+      "sha256": "a0818bf5017a6da5bbbdf7d3e73669bab435f6b3bf3eb92be20db073ca675a03"
+    }
+  ],
+  "source": [
+    {
+      "bytes": 3191200,
+      "members": 204,
+      "name": "Infinity-Toolkit-6.0.0-Deadfire-Source.zip",
+      "sha256": "d61d21c11cb8f4cf8069b5362e4170cd3196054d0ca7b1c925cf51f6836fa28c"
+    }
+  ],
+  "tag": "v6.0.0",
+  "version": "6.0.0"
+}

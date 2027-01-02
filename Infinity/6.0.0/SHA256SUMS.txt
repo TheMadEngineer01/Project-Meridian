@@ -1,0 +1,3 @@
+d61d21c11cb8f4cf8069b5362e4170cd3196054d0ca7b1c925cf51f6836fa28c  Infinity-Toolkit-6.0.0-Deadfire-Source.zip
+a0818bf5017a6da5bbbdf7d3e73669bab435f6b3bf3eb92be20db073ca675a03  Infinity-Toolkit-6.0.0-Deadfire.zip
+d5b5c88744c2524f4277ba6fb58f40d5dc10e9acb4c3816dbb2fa08c53773e2a  Stage-Infinity.py
